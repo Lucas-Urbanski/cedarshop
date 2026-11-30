@@ -10,7 +10,7 @@ import { doc, runTransaction, where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import useAuthDisplayName from "@/hooks/useAuthDisplayName";
-import type { DeliveryRecord } from "@/types/business";
+import type { DeliveryRecord } from "@/types/types";
 import type {
   DeliveryProofInput,
   DriverDelivery,
