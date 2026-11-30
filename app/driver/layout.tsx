@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 
 import DriverAccess from "@/components/driver/DriverAccess";
 import type { ChildrenProps } from "@/types/types";
@@ -17,32 +17,6 @@ export const metadata: Metadata = {
   },
 };
 
-const navigation: readonly WorkspaceNavigationItem[] = [
-  {
-    href: "/driver",
-    label: "Delivery",
-    icon: "dashboard",
-  },
-  {
-    href: "/driver#stops",
-    label: "Route stops",
-    icon: "mapPin",
-  },
-];
-
 export default function DriverLayout({ children }: ChildrenProps) {
-  return (
-    <RouteGuard allowedRoles={driverRoles}>
-      <WorkspaceShell
-        workspaceName="Driver"
-        navigation={navigation}
-        className="driver-app"
-        contentClassName="driver-workspace-main"
-      >
-        <main id="driver-main" className="driver-main">
-          {children}
-        </main>
-      </WorkspaceShell>
-    </RouteGuard>
-  );
+  return <DriverAccess>{children}</DriverAccess>;
 }
