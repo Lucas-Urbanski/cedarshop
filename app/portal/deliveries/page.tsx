@@ -6,7 +6,53 @@ import { where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { DeliveryRecord } from "@/types/types";
+import { formatDeliveryTime } from "@/utils/deliveryProof";
 import { auth } from "@/utils/firebase";
+
+const deliverySteps: { status: DeliveryStatus; label: string }[] = [
+  { status: "Scheduled", label: "Scheduled" },
+  { status: "In Transit", label: "On the way" },
+  { status: "Delivered", label: "Delivered" },
+];
+
+function DeliveryProgress({ delivery }: { delivery: Delivery }) {
+  const currentIndex = deliverySteps.findIndex(
+    (step) => step.status === delivery.status,
+  );
+  const timestamps: Partial<Record<DeliveryStatus, string>> = {
+    "In Transit": formatDeliveryTime(delivery.startedAt),
+    Delivered: formatDeliveryTime(delivery.deliveredAt),
+  };
+
+  return (
+    <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Delivery progress">
+      {deliverySteps.map((step, index) => {
+        const reached = currentIndex >= index;
+        return (
+          <li
+            key={step.status}
+            aria-current={index === currentIndex ? "step" : undefined}
+            className="text-center"
+          >
+            <span
+              className={`mx-auto block h-1.5 rounded-full ${reached ? "bg-green-700" : "bg-gray-200"}`}
+            />
+            <span
+              className={`mt-2 block text-xs font-semibold ${reached ? "text-gray-900" : "text-gray-400"}`}
+            >
+              {step.label}
+            </span>
+            {timestamps[step.status] && (
+              <span className="block text-[11px] text-gray-500">
+                {timestamps[step.status]}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 function getStatusStyle(status: DeliveryStatus) {
   switch (status) {
@@ -50,6 +96,12 @@ export default function DeliveriesPage() {
               : record.status,
         driver: record.driverName,
         trackingNote: record.trackingNote,
+        scheduledTime: record.scheduledTime,
+        startedAt: record.startedAt,
+        deliveredAt: record.deliveredAt,
+        proofPhoto: record.proofPhoto,
+        proofReceivedBy: record.proofReceivedBy,
+        proofNote: record.proofNote,
       })),
     [deliveryRecords],
   );
@@ -57,9 +109,15 @@ export default function DeliveriesPage() {
   const [statusFilter, setStatusFilter] = useState<DeliveryStatus | "All">(
     "All",
   );
-  const [selectedDelivery, setSelectedDelivery] = useState<Delivery | null>(
+  const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(
     null,
   );
+  // Look the selection up from live data so the open dialog updates in real
+  // time when the driver changes the status or uploads proof.
+  const selectedDelivery =
+    deliveries.find((delivery) => delivery.id === selectedDeliveryId) ?? null;
+  const setSelectedDelivery = (delivery: Delivery | null) =>
+    setSelectedDeliveryId(delivery?.id ?? null);
 
   const filteredDeliveries = deliveries.filter((delivery) => {
     const searchTerm = search.toLowerCase();
@@ -179,7 +237,10 @@ export default function DeliveriesPage() {
 
                 <div>
                   <p className="text-gray-500">Delivery date</p>
-                  <p className="font-medium text-gray-900">{delivery.date}</p>
+                  <p className="font-medium text-gray-900">
+                    {delivery.date}
+                    {delivery.scheduledTime && ` · ${delivery.scheduledTime}`}
+                  </p>
                 </div>
 
                 <div>
@@ -190,13 +251,17 @@ export default function DeliveriesPage() {
                 </div>
               </div>
 
+              <DeliveryProgress delivery={delivery} />
+
               <div className="mt-5 border-t border-gray-100 pt-4">
                 <button
                   type="button"
                   onClick={() => setSelectedDelivery(delivery)}
                   className="rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
                 >
-                  Track Delivery
+                  {delivery.status === "Delivered"
+                    ? "View Proof of Delivery"
+                    : "Track Delivery"}
                 </button>
               </div>
             </article>
@@ -227,7 +292,7 @@ export default function DeliveriesPage() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="delivery-details-title"
-              className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl text-gray-600"
+              className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl text-gray-600"
             >
               <div className="mb-5 flex items-center justify-between gap-3">
                 <h2
@@ -264,6 +329,8 @@ export default function DeliveriesPage() {
                 </p>
                 <p>
                   <strong>Scheduled date:</strong> {selectedDelivery.date}
+                  {selectedDelivery.scheduledTime &&
+                    ` · ${selectedDelivery.scheduledTime}`}
                 </p>
                 <p>
                   <strong>Product:</strong> {selectedDelivery.items}
@@ -276,12 +343,63 @@ export default function DeliveriesPage() {
                 </p>
               </div>
 
+              <DeliveryProgress delivery={selectedDelivery} />
+
               <div className="mt-5 rounded-lg bg-gray-50 p-4">
                 <p className="font-semibold text-gray-800">Latest update</p>
                 <p className="mt-1 text-sm text-gray-600">
                   {selectedDelivery.trackingNote}
                 </p>
               </div>
+
+              {selectedDelivery.status === "Delivered" && (
+                <section
+                  className="mt-5 rounded-lg border border-gray-200 p-4"
+                  aria-labelledby="delivery-proof-title"
+                >
+                  <h3
+                    id="delivery-proof-title"
+                    className="font-semibold text-gray-900"
+                  >
+                    Proof of delivery
+                  </h3>
+                  {selectedDelivery.proofPhoto ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- stored data URL
+                    <img
+                      src={selectedDelivery.proofPhoto}
+                      alt={`Photo of the delivered load for order ${selectedDelivery.orderId}`}
+                      className="mt-3 max-h-80 w-full rounded-lg bg-gray-100 object-contain"
+                    />
+                  ) : (
+                    <p className="mt-2 text-sm text-gray-500">
+                      No photo was recorded for this delivery.
+                    </p>
+                  )}
+                  <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-gray-500">Received by</dt>
+                      <dd className="font-medium text-gray-900">
+                        {selectedDelivery.proofReceivedBy || "Not recorded"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-gray-500">Delivered at</dt>
+                      <dd className="font-medium text-gray-900">
+                        {formatDeliveryTime(selectedDelivery.deliveredAt) ||
+                          "Not recorded"}
+                      </dd>
+                    </div>
+                    {selectedDelivery.proofNote && (
+                      <div className="col-span-2">
+                        <dt className="text-gray-500">Driver note</dt>
+                        <dd className="text-gray-900">
+                          {selectedDelivery.proofNote}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </section>
+              )}
 
               <div className="mt-6 flex justify-end">
                 <button

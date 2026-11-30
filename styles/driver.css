@@ -1206,3 +1206,267 @@
     width: 76px;
   }
 }
+
+/* ---------- Delivery proof, install card and offline state ---------- */
+
+.driver-secondary-button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: 5px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.driver-secondary-button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.driver-secondary-button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.driver-stop-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px !important;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.driver-offline-banner {
+  margin-bottom: 18px !important;
+  padding: 11px 13px;
+  border: 1px solid #bc852b60;
+  border-radius: 7px;
+  background: #bc852b20;
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.driver-install-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 26px;
+  padding: 19px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 5px 16px var(--shadow);
+}
+
+.driver-install-card > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.driver-install-card h2 {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.driver-install-card p:not(.driver-eyebrow) {
+  margin-top: 4px !important;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.driver-install-card .driver-complete-button {
+  flex: none;
+}
+
+.driver-install-help {
+  padding: 9px 11px;
+  border-left: 2px solid var(--driver-gold);
+  background: var(--surface-muted);
+}
+
+.driver-dialog-backdrop {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 55%);
+}
+
+.driver-dialog {
+  display: grid;
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - 32px);
+  gap: 14px;
+  overflow-y: auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 35%);
+}
+
+.driver-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.driver-dialog-head h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.driver-dialog-head p:not(.driver-stop-kicker) {
+  margin-top: 2px !important;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.driver-dialog-close {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.driver-proof-capture {
+  display: grid;
+  min-height: 170px;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  border: 1px dashed var(--border-hover);
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.driver-proof-capture svg {
+  color: var(--accent);
+}
+
+.driver-proof-capture strong {
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.driver-proof-capture span {
+  font-size: 11px;
+}
+
+.driver-proof-preview {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.driver-proof-preview img {
+  width: 100%;
+  max-height: 46dvh;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  object-fit: contain;
+}
+
+.driver-field {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.driver-field input,
+.driver-field textarea {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--border-hover);
+  border-radius: 6px;
+  outline: 0;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.driver-field input:focus,
+.driver-field textarea:focus {
+  border-color: var(--accent);
+}
+
+.driver-form-error {
+  color: #f87171;
+  font-size: 11px;
+}
+
+:root[data-theme="light"] .driver-form-error {
+  color: #b91c1c;
+}
+
+.driver-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.driver-proof-details {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.driver-proof-details dt {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.driver-proof-details dd {
+  margin: 2px 0 0;
+}
+
+@media (max-width: 520px) {
+  .driver-install-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .driver-dialog-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .driver-dialog {
+    max-height: 92dvh;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .driver-dialog-actions > * {
+    flex: 1;
+  }
+}

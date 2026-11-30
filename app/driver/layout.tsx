@@ -1,14 +1,21 @@
-"use client";
+import type { Metadata, Viewport } from "next";
 
-import RouteGuard from "@/components/auth/routeGuard";
-import WorkspaceShell from "@/components/workspace/WorkspaceShell";
-import type {
-  ChildrenProps,
-  WorkspaceNavigationItem,
-} from "@/types/types";
+import DriverAccess from "@/components/driver/DriverAccess";
+import type { ChildrenProps } from "@/types/types";
 import "@/styles/driver.css";
 
-const driverRoles = ["Driver", "Administrator"] as const;
+export const metadata: Metadata = {
+  title: "Driver | The Cedar Shop",
+  manifest: "/driver.webmanifest",
+  icons: {
+    apple: "/driver/icon-256.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Cedar Driver",
+    statusBarStyle: "black-translucent",
+  },
+};
 
 const navigation: readonly WorkspaceNavigationItem[] = [
   {

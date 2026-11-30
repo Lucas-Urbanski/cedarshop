@@ -271,33 +271,18 @@ service cloud.firestore {
     // =========================================================================
 
     match /orders/{orderId} {
-      function customerOwns() {
-        return signedIn() && request.auth.uid == resource.data.customerUid;
-      }
-
-      allow get, list: if customerOwns() || isAdmin() || isSalesStaff();
-
-      allow create: if signedIn()
-        && request.resource.data.keys().hasAll([
-          'customerUid',
-          'status',
-          'quantity',
-          'total'
-        ])
-        && wholeNumber(request.resource.data.quantity, 1, 1000000)
-        && isMoney(request.resource.data.total)
-        && request.resource.data.status in [
-          'Pending',
-          'In Progress',
-          'Delivered',
-          'Cancelled'
-        ]
-        && ((isCustomer()
-            && request.resource.data.customerUid == request.auth.uid
-            && request.resource.data.status == 'Pending')
-          || isSalesStaff()
-          || isAdmin());
-
+      allow get, list: if isAdmin()
+        || isSalesStaff()
+        || (isCustomer() && resource.data.customerUid == request.auth.uid);
+      allow create: if isCustomer()
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.total == 0
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity > 0
+        && request.resource.data.quantity <= 1000000
+        && request.resource.data.items is string
+        && request.resource.data.deliveryAddress is string;
       allow update: if isAdmin()
         || isSalesStaff()
         || (customerOwns()
@@ -305,61 +290,43 @@ service cloud.firestore {
           && changesOnly(['quantity', 'status'])
           && wholeNumber(request.resource.data.quantity, 1, 1000000)
           && request.resource.data.status in ['Pending', 'Cancelled']);
-
       allow delete: if isAdmin();
     }
 
     match /deliveries/{deliveryId} {
-      function driverOwns() {
-        return signedIn() && resource.data.driverUid == request.auth.uid;
-      }
-
-      allow get, list: if driverOwns()
-        || (isAuthenticated() && resource.data.customerUid == request.auth.uid)
-        || isAdmin()
-        || isSalesStaff();
-
-      allow create: if isAdmin() || isSalesStaff();
-
+      allow get, list: if isAdmin()
+        || (isCustomer() && resource.data.customerUid == request.auth.uid)
+        || (isDriver()
+          && (resource.data.driverUid == request.auth.uid
+            || resource.data.isDemo == true));
+      allow create, delete: if isAdmin();
       allow update: if isAdmin()
-        || isSalesStaff()
-        || (driverOwns()
-          && changesOnly(['status', 'updatedAt'])
+        || (isDriver()
+          && (resource.data.driverUid == request.auth.uid
+            || resource.data.isDemo == true)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'updatedAt'
+          ])
           && request.resource.data.status in [
-            'Pending',
             'Ready',
             'In Progress',
             'Delivered'
           ]);
-
-      allow delete: if isAdmin();
     }
 
-    // =========================================================================
-    // 7. REPORTS (GENERATE-REPORTS TABLE)
-    // =========================================================================
-
-    match /reports/{reportId} {
-      allow get, list: if isAdmin() || isSalesStaff();
-
-      allow create: if (isAdmin() || isSalesStaff())
-        && request.resource.data.keys().hasAll([
-          'title',
-          'type',
-          'generatedBy',
-          'createdAt'
-        ])
-        && isFilledText(request.resource.data.title, 200)
-        && request.resource.data.type in [
-          'inventory',
-          'orders',
-          'deliveries',
-          'vendors',
-          'products'
-        ]
-        && request.resource.data.generatedBy == request.auth.uid
-        && request.resource.data.createdAt is timestamp;
-
+    match /salesQuotes/{quoteId} {
+      allow read: if isAdmin()
+        || (isSalesStaff() && resource.data.createdBy == request.auth.uid);
+      allow create: if isSalesStaff()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.customerName is string
+        && request.resource.data.items is list
+        && request.resource.data.subtotal is number
+        && request.resource.data.discountPercent is number
+        && request.resource.data.discountPercent >= 0
+        && request.resource.data.discountPercent <= 100
+        && request.resource.data.total is number;
       allow update, delete: if isAdmin();
     }
 

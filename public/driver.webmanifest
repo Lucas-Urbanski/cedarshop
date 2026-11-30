@@ -1,0 +1,26 @@
+{
+  "id": "/driver/dashboard",
+  "name": "Cedar Shop Driver",
+  "short_name": "Cedar Driver",
+  "description": "Today's delivery route, stop status and photo proof of delivery for Cedar Shop drivers.",
+  "start_url": "/driver/dashboard",
+  "scope": "/driver/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#102b25",
+  "theme_color": "#102b25",
+  "icons": [
+    {
+      "src": "/driver/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/driver/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

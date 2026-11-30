@@ -108,14 +108,43 @@ export interface DriverDelivery {
   status: DriverStopStatus;
   items: DriverDeliveryItem[];
   instructions?: string;
+  /** Firestore ID of the customer order this stop fulfils, when linked. */
+  orderDocId?: string;
+  startedAt?: string;
+  deliveredAt?: string;
+  /** Compressed JPEG data URL captured by the driver at hand-off. */
+  proofPhoto?: string;
+  proofReceivedBy?: string;
+  proofNote?: string;
 }
 
 export type DriverStatusFilter = "All stops" | DriverStopStatus;
 
+export interface DeliveryProofInput {
+  photo: string;
+  receivedBy: string;
+  note: string;
+}
+
 export interface DeliveryStopCardProps {
   delivery: DriverDelivery;
-  onAdvanceStatus: (deliveryId: string) => void;
+  onStartDelivery: (delivery: DriverDelivery) => void;
+  onCompleteDelivery: (delivery: DriverDelivery) => void;
+  onViewProof: (delivery: DriverDelivery) => void;
   disabled?: boolean;
+}
+
+export interface DeliveryProofDialogProps {
+  delivery: DriverDelivery;
+  saving: boolean;
+  error: string;
+  onCancel: () => void;
+  onSubmit: (proof: DeliveryProofInput) => void;
+}
+
+export interface DeliveryProofViewerProps {
+  delivery: DriverDelivery;
+  onClose: () => void;
 }
 
 export interface CustomerProfile {
@@ -230,6 +259,12 @@ export interface Delivery {
   status: DeliveryStatus;
   driver: string;
   trackingNote: string;
+  scheduledTime: string;
+  startedAt?: string;
+  deliveredAt?: string;
+  proofPhoto?: string;
+  proofReceivedBy?: string;
+  proofNote?: string;
 }
 
 export interface SignInFormValues {
