@@ -237,9 +237,24 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
+      // The delivery an administrator linked to this order, if any.
+      function linkedDeliveryPath() {
+        return /databases/$(database)/documents/deliveries/$(resource.data.deliveryId);
+      }
+
+      // True when the signed-in driver is assigned to this order's delivery.
+      function isAssignedDriver() {
+        return isDriver()
+          && resource.data.get('deliveryId', '') is string
+          && resource.data.get('deliveryId', '') != ''
+          && get(linkedDeliveryPath()).data.driverUid == request.auth.uid
+          && get(linkedDeliveryPath()).data.orderDocId == orderId;
+      }
+
       allow get, list: if isAdmin()
         || isSalesStaff()
         || (isCustomer() && resource.data.customerUid == request.auth.uid);
+      allow get: if isAssignedDriver();
       allow create: if isCustomer()
         && request.resource.data.customerUid == request.auth.uid
         && request.resource.data.status == 'Pending'
@@ -264,29 +279,70 @@ service cloud.firestore {
           && request.resource.data.quantity > 0
           && request.resource.data.total == resource.data.total
           && request.resource.data.status in ['Pending', 'Cancelled']);
+      // Status sync: a driver can move the order along with its delivery.
+      // The delivery must reach the same status in the same transaction.
+      allow update: if isAssignedDriver()
+        && resource.data.status in ['Pending', 'In Progress']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'updatedAt',
+          'deliveredAt'
+        ])
+        && request.resource.data.status in ['In Progress', 'Delivered']
+        && getAfter(linkedDeliveryPath()).data.status
+          == request.resource.data.status;
       allow delete: if isAdmin();
     }
 
     match /deliveries/{deliveryId} {
+      function isRouteDriver() {
+        return isDriver()
+          && (resource.data.driverUid == request.auth.uid
+            || resource.data.isDemo == true);
+      }
+
+      function optionalString(field, maxLength) {
+        return !request.resource.data.keys().hasAny([field])
+          || (request.resource.data[field] is string
+            && request.resource.data[field].size() <= maxLength);
+      }
+
+      // Ready -> In Progress -> Delivered. Delivered stops are final and
+      // require a photo and the name of the person who received the load.
+      function validDriverUpdate() {
+        let before = resource.data.status;
+        let after = request.resource.data.status;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'updatedAt',
+            'startedAt',
+            'deliveredAt',
+            'trackingNote',
+            'proofPhoto',
+            'proofReceivedBy',
+            'proofNote'
+          ])
+          && before != 'Delivered'
+          && ((before == 'Ready' && after in ['Ready', 'In Progress'])
+            || (before == 'In Progress' && after in ['In Progress', 'Delivered']))
+          && optionalString('trackingNote', 300)
+          && optionalString('proofNote', 500)
+          && (after != 'Delivered'
+            || (request.resource.data.proofPhoto is string
+              && request.resource.data.proofPhoto.matches('^data:image/jpeg;base64,.*')
+              && request.resource.data.proofPhoto.size() <= 400000
+              && request.resource.data.proofReceivedBy is string
+              && request.resource.data.proofReceivedBy.size() > 0
+              && request.resource.data.proofReceivedBy.size() <= 120
+              && request.resource.data.deliveredAt is string));
+      }
+
       allow get, list: if isAdmin()
         || (isCustomer() && resource.data.customerUid == request.auth.uid)
-        || (isDriver()
-          && (resource.data.driverUid == request.auth.uid
-            || resource.data.isDemo == true));
+        || isRouteDriver();
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
-        || (isDriver()
-          && (resource.data.driverUid == request.auth.uid
-            || resource.data.isDemo == true)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status',
-            'updatedAt'
-          ])
-          && request.resource.data.status in [
-            'Ready',
-            'In Progress',
-            'Delivered'
-          ]);
+        || (isRouteDriver() && validDriverUpdate());
     }
 
     match /salesQuotes/{quoteId} {
