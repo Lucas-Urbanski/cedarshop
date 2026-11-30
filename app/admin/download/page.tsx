@@ -95,7 +95,6 @@ export default function DownloadPage() {
   return (
     <main className="download-page">
       <header className="download-heading">
-        <p className="download-eyebrow">CEDAR SHOP APPS</p>
         <h1>Take Cedar Shop with you</h1>
       </header>
 

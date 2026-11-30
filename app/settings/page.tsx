@@ -241,7 +241,6 @@ export default function SettingsPage() {
               <div className="profileFormHeader">
                 <div>
                   <h3>Personal information</h3>
-                  <p>Your email address is managed by your sign-in provider.</p>
                 </div>
                 {!isEditing && (
                   <button
@@ -324,7 +323,6 @@ export default function SettingsPage() {
 
                   <div className="profileFormSection">
                     <h3>Delivery address</h3>
-                    <p>The address associated with your customer profile.</p>
                   </div>
 
                   <div className="profileFields">

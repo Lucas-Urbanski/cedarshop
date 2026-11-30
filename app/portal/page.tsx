@@ -155,14 +155,6 @@ export default function OrdersPage() {
           <div>
             <h1 className="text-3xl font-bold text-gray-900">My Orders</h1>
           </div>
-          <div className="text-zinc-100">
-            <Link
-              href="/portal"
-              className="inline-flex items-center justify-center rounded-lg bg-green-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-green-800"
-            >
-              + New Order Request
-            </Link>
-          </div>
         </div>
 
         {message && (
@@ -496,11 +488,6 @@ export default function OrdersPage() {
                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-100"
                   />
                 </div>
-
-                <p className="text-sm text-gray-600">
-                  Pricing is confirmed by the Cedar Shop team after reviewing
-                  your request.
-                </p>
               </div>
 
               <div className="mt-6 flex justify-end gap-3">

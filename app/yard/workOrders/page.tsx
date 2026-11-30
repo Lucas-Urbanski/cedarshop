@@ -121,7 +121,6 @@ export default function WorkOrdersPage() {
   return (
     <>
       <YardHeading
-        eyebrow="IN THE WORKSHOP"
         title="Work orders"
       >
         <button
@@ -231,13 +230,6 @@ export default function WorkOrdersPage() {
       {!orders.length && (
         <EmptyState>No work orders in this view.</EmptyState>
       )}
-
-      <p className="yard-helper">
-        Cut lengths and drop-cuts are shown in feet; Firestore keeps the
-        equivalent inches. Drop-cut is the recorded offcut length per piece.
-        Work status is synchronized with Firestore; work orders do not reserve
-        or deduct inventory.
-      </p>
 
       {creating && (
         <YardDialog

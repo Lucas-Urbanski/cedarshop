@@ -169,7 +169,6 @@ export interface SummaryCardProps {
 }
 
 export interface YardHeadingProps {
-  eyebrow: string;
   title: string;
   children?: ReactNode;
 }

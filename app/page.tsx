@@ -149,7 +149,7 @@ function ProductCard({ product }: ProductCardProps) {
       <div className="productCardMedia">
         <div className="productCardActions">
           <Link
-            href={`/portal/?product=${encodeURIComponent(product.sku)}`}
+            href={`/portal/newOrders/?product=${encodeURIComponent(product.sku)}`}
             className="productAction productCartAction"
             aria-label={`Add ${product.name} to cart`}
           >

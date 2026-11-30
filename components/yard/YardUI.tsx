@@ -10,14 +10,12 @@ import type {
 } from "@/types/types";
 
 export function YardHeading({
-  eyebrow,
   title,
   children,
 }: YardHeadingProps) {
   return (
     <div className="yard-heading">
       <div>
-        <p className="yard-eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
       </div>
 

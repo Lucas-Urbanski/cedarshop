@@ -89,7 +89,6 @@ export default function InventoryPage() {
   return (
     <>
       <YardHeading
-        eyebrow="STOCK & STORAGE"
         title="Yard inventory"
       >
         <button

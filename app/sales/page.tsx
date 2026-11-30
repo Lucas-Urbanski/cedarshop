@@ -258,7 +258,6 @@ export default function SalesDashboard() {
   return (
       <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
         <div>
-          <p className="eyebrow">The Cedar Shop</p>
           <h1 className="text-3xl font-bold tracking-tight">
             Sales Staff Dashboard
           </h1>
@@ -537,10 +536,6 @@ export default function SalesDashboard() {
                 <span>Quote Total</span>
                 <span className="text-[var(--accent)]">{money(totals.total)}</span>
               </div>
-              <p className="text-xs text-[var(--text-muted)]">
-                {GST_LABEL} is calculated on each discounted line and included
-                in the quote total.
-              </p>
             </div>
           </div>
 

@@ -217,7 +217,6 @@ export default function AdminDashboard() {
   return (
       <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
         <header>
-          <p className="eyebrow">The Cedar Shop</p>
           <h1 className="text-3xl font-bold tracking-tight">
             Admin Dashboard
           </h1>

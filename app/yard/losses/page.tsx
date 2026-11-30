@@ -174,7 +174,6 @@ export default function LossesPage() {
   return (
     <>
       <YardHeading
-        eyebrow="DAMAGE & LOSS TAGGING"
         title="Loss reports"
       >
         <button className="yard-button" onClick={openReportForm}>
@@ -183,23 +182,10 @@ export default function LossesPage() {
         </button>
       </YardHeading>
 
-      <div className="yard-info">
-        <Clock3 size={22} />
-
-        <div>
-          <strong>Report now. Review before write-off.</strong>
-          <p>
-            Reports are sent to the administrator queue. Inventory is deducted
-            only after approval.
-          </p>
-        </div>
-      </div>
-
       <section className="yard-panel">
         <div className="yard-section-head">
           <div>
             <h2>Reported items</h2>
-            <p>Photos, reasons and quantities in one place</p>
           </div>
 
           <YardBadge tone="amber">
@@ -360,11 +346,6 @@ export default function LossesPage() {
                 {error}
               </p>
             )}
-
-            <p className="yard-helper">
-              Reports and compressed photos are saved to Firestore for
-              administrator review.
-            </p>
 
             <div className="yard-form-actions">
               <button

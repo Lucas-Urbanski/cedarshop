@@ -386,9 +386,6 @@ export default function AddInventoryDialog({
         <form className="inventory-form" onSubmit={submit}>
           {mode === "new" ? (
             <>
-              <p className="inventory-form-hint">
-                Creates a catalog product and its first inventory record.
-              </p>
               <div className="inventory-form-grid">
                 <label className="inventory-field">
                   SKU
@@ -431,10 +428,6 @@ export default function AddInventoryDialog({
             </>
           ) : products.length ? (
             <>
-              <p className="inventory-form-hint">
-                Add received pieces to an existing product. Existing stock
-                location details stay unchanged.
-              </p>
               <label className="inventory-field">
                 Catalog product
                 <select
