@@ -1,15 +1,30 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Package, Route, Search, Truck } from "lucide-react";
 import DeliveryStopCard from "@/components/driver/DeliveryStopCard";
+import DeliveryProofDialog from "@/components/driver/DeliveryProofDialog";
+import DeliveryProofViewer from "@/components/driver/DeliveryProofViewer";
+import DriverInstallCard from "@/components/driver/DriverInstallCard";
 import { doc, runTransaction, where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import useAuthDisplayName from "@/hooks/useAuthDisplayName";
 import type { DeliveryRecord } from "@/types/business";
-import type { DriverStatusFilter, DriverStopStatus } from "@/types/types";
+import type {
+  DeliveryProofInput,
+  DriverDelivery,
+  DriverStatusFilter,
+  DriverStopStatus,
+} from "@/types/types";
 import { auth, db } from "@/utils/firebase";
+
+function describeUpdateError(error: unknown, fallback: string) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return "You're offline. Reconnect to update this stop.";
+  }
+  return error instanceof Error ? error.message : fallback;
+}
 
 const statusOptions: DriverStatusFilter[] = [
   "All stops",
@@ -24,6 +39,11 @@ export default function DriverDashboardPage() {
     useState<DriverStatusFilter>("All stops");
   const [actionError, setActionError] = useState("");
   const [updatingStop, setUpdatingStop] = useState<string | null>(null);
+  const [proofStop, setProofStop] = useState<DriverDelivery | null>(null);
+  const [proofError, setProofError] = useState("");
+  const [viewingProof, setViewingProof] = useState<DriverDelivery | null>(
+    null,
+  );
   const [today, setToday] = useState("");
   const [todayLabel, setTodayLabel] = useState("");
   const driverName = useAuthDisplayName("Driver");
@@ -104,37 +124,117 @@ export default function DriverDashboardPage() {
     .flatMap((stop) => stop.items)
     .reduce((total, item) => total + item.quantity, 0);
 
-  async function advanceStop(deliveryId: string) {
-    setUpdatingStop(deliveryId);
-    setActionError("");
-    try {
-      await runTransaction(db, async (transaction) => {
-        const reference = doc(db, "deliveries", deliveryId);
-        const snapshot = await transaction.get(reference);
-        if (!snapshot.exists()) {
-          throw new Error("This delivery stop no longer exists.");
-        }
+  /**
+   * Updates a delivery and, when it is linked to a customer order, the order
+   * status in the same transaction so the customer portal stays in sync.
+   */
+  async function updateStop(
+    deliveryId: string,
+    expectedStatus: DriverStopStatus,
+    deliveryChanges: Record<string, string>,
+    orderStatus: "In Progress" | "Delivered",
+  ) {
+    await runTransaction(db, async (transaction) => {
+      const reference = doc(db, "deliveries", deliveryId);
+      const snapshot = await transaction.get(reference);
+      if (!snapshot.exists()) {
+        throw new Error("This delivery stop no longer exists.");
+      }
+      if (snapshot.data().status !== expectedStatus) {
+        throw new Error(
+          "This stop was already updated. The list has been refreshed.",
+        );
+      }
 
-        const currentStatus = snapshot.data().status as DriverStopStatus;
-        if (currentStatus === "Delivered") return;
-        const nextStatus: DriverStopStatus =
-          currentStatus === "Ready" ? "In Progress" : "Delivered";
-        transaction.update(reference, {
-          status: nextStatus,
-          updatedAt: new Date().toISOString(),
+      const orderDocId = snapshot.data().orderDocId;
+      const orderReference =
+        typeof orderDocId === "string" && orderDocId
+          ? doc(db, "orders", orderDocId)
+          : null;
+      const orderSnapshot = orderReference
+        ? await transaction.get(orderReference)
+        : null;
+
+      transaction.update(reference, deliveryChanges);
+
+      if (
+        orderReference &&
+        orderSnapshot?.exists() &&
+        orderSnapshot.data().status !== "Cancelled"
+      ) {
+        transaction.update(orderReference, {
+          status: orderStatus,
+          updatedAt: deliveryChanges.updatedAt,
+          ...(orderStatus === "Delivered"
+            ? { deliveredAt: deliveryChanges.deliveredAt }
+            : {}),
         });
-      });
+      }
+    });
+  }
+
+  async function startDelivery(delivery: DriverDelivery) {
+    setUpdatingStop(delivery.id);
+    setActionError("");
+    const now = new Date().toISOString();
+    try {
+      await updateStop(
+        delivery.id,
+        "Ready",
+        {
+          status: "In Progress",
+          startedAt: now,
+          updatedAt: now,
+          trackingNote: "Your driver is on the way.",
+        },
+        "In Progress",
+      );
     } catch (error) {
-      console.error("Could not update delivery status.", error);
+      console.error("Could not start delivery.", error);
       setActionError(
-        error instanceof Error
-          ? error.message
-          : "Delivery status could not be updated.",
+        describeUpdateError(error, "Delivery status could not be updated."),
       );
     } finally {
       setUpdatingStop(null);
     }
   }
+
+  async function confirmDelivered(proof: DeliveryProofInput) {
+    if (!proofStop) return;
+    setUpdatingStop(proofStop.id);
+    setProofError("");
+    const now = new Date().toISOString();
+    try {
+      await updateStop(
+        proofStop.id,
+        "In Progress",
+        {
+          status: "Delivered",
+          deliveredAt: now,
+          updatedAt: now,
+          proofPhoto: proof.photo,
+          proofReceivedBy: proof.receivedBy,
+          proofNote: proof.note,
+          trackingNote: `Delivered and received by ${proof.receivedBy}.`,
+        },
+        "Delivered",
+      );
+      setProofStop(null);
+    } catch (error) {
+      console.error("Could not save proof of delivery.", error);
+      setProofError(
+        describeUpdateError(error, "Proof of delivery could not be saved."),
+      );
+    } finally {
+      setUpdatingStop(null);
+    }
+  }
+
+  const closeProofDialog = useCallback(() => {
+    setProofStop(null);
+    setProofError("");
+  }, []);
+  const closeProofViewer = useCallback(() => setViewingProof(null), []);
 
   return (
     <section className="driver-dashboard" aria-labelledby="driver-title">
@@ -241,7 +341,12 @@ export default function DriverDashboardPage() {
               <DeliveryStopCard
                 key={delivery.id}
                 delivery={delivery}
-                onAdvanceStatus={advanceStop}
+                onStartDelivery={startDelivery}
+                onCompleteDelivery={(stop) => {
+                  setProofError("");
+                  setProofStop(stop);
+                }}
+                onViewProof={setViewingProof}
                 disabled={updatingStop === delivery.id}
               />
             ))}
@@ -256,6 +361,24 @@ export default function DriverDashboardPage() {
           )
         )}
       </section>
+
+      <DriverInstallCard />
+
+      {proofStop && (
+        <DeliveryProofDialog
+          delivery={proofStop}
+          saving={updatingStop === proofStop.id}
+          error={proofError}
+          onCancel={closeProofDialog}
+          onSubmit={confirmDelivered}
+        />
+      )}
+      {viewingProof && (
+        <DeliveryProofViewer
+          delivery={viewingProof}
+          onClose={closeProofViewer}
+        />
+      )}
     </section>
   );
 }
