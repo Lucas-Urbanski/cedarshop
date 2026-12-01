@@ -262,12 +262,7 @@ export default function AdminDeliveriesPage() {
   return (
     <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
       <header>
-        <p className="eyebrow">The Cedar Shop</p>
         <h1 className="text-3xl font-bold tracking-tight">Delivery scheduling</h1>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          Assign customer orders to a driver. Drivers&apos; status changes and
-          proof photos update the customer&apos;s order automatically.
-        </p>
       </header>
 
       {loadError && (
@@ -287,9 +282,6 @@ export default function AdminDeliveriesPage() {
             <h2 id="unscheduled-title" className="text-xl font-bold">
               Orders awaiting delivery
             </h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              Customer orders that do not have a delivery yet.
-            </p>
           </div>
           <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-sm font-semibold text-amber-500">
             {unscheduledOrders.length} to schedule
@@ -358,10 +350,6 @@ export default function AdminDeliveriesPage() {
         <h2 id="scheduled-title" className="text-xl font-bold">
           Scheduled deliveries
         </h2>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Live status from drivers. Demonstration route records are hidden.
-        </p>
-
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="text-[var(--text-muted)]">
