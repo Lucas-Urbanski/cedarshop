@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Order, OrderStatus } from "@/types/types";
+import type { OrderStatus } from "@/types/types";
 import { doc, runTransaction, where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
@@ -123,10 +123,12 @@ export default function OrdersPage() {
     }
   }
 
-  async function cancelOrder(order: Order) {
-    if (order.status !== "Pending") {
+  async function cancelOrder(order: CustomerOrderRecord) {
+    if (order.status !== "Pending" || order.deliveryId) {
       setMessage(
-        "Only pending orders can be cancelled directly. Please contact the Cedar Shop team for assistance.",
+        order.deliveryId
+          ? "This order is already scheduled for delivery. Contact the Cedar Shop team to change it."
+          : "Only pending orders can be cancelled directly. Please contact the Cedar Shop team for assistance.",
       );
       return;
     }
@@ -142,8 +144,11 @@ export default function OrdersPage() {
       await runTransaction(db, async (transaction) => {
         const orderRef = doc(db, "orders", order.id);
         const snapshot = await transaction.get(orderRef);
-        if (!snapshot.exists() || snapshot.data().status !== "Pending") {
-          throw new Error("Only pending orders can be cancelled.");
+        const current = snapshot.data();
+        if (!snapshot.exists() || current?.status !== "Pending" || current?.deliveryId) {
+          throw new Error(
+            "This order can no longer be cancelled. Refresh the page and try again.",
+          );
         }
         transaction.update(orderRef, { status: "Cancelled" });
       });
@@ -290,7 +295,7 @@ export default function OrdersPage() {
                           View
                         </button>
 
-                        {order.status === "Pending" && (
+                        {order.status === "Pending" && !order.deliveryId && (
                           <>
                             <button
                               type="button"
@@ -398,7 +403,7 @@ export default function OrdersPage() {
               </div>
 
               <div className="mt-6 flex flex-wrap justify-end gap-3">
-                {selectedOrder.status === "Pending" && (
+                {selectedOrder.status === "Pending" && !selectedOrder.deliveryId && (
                   <>
                     <button
                       type="button"

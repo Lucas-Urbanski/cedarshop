@@ -21,6 +21,11 @@ const navigation: readonly WorkspaceNavigationItem[] = [
     label: "Route stops",
     icon: "mapPin",
   },
+  {
+    href: "/downloads",
+    label: "Install app",
+    icon: "mobile",
+  },
 ];
 
 export default function DriverLayout({ children }: ChildrenProps) {

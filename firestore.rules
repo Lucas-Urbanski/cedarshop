@@ -94,6 +94,11 @@ service cloud.firestore {
       return sku is string && sku.matches('^[A-Z0-9_-]{3,40}$');
     }
 
+    // Vendor codes are generated lowercase (ven-…) and are not product SKUs.
+    function isValidVendorCode(code) {
+      return code is string && code.matches('^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$');
+    }
+
     function optionalText(data, field, maximumLength) {
       return !data.keys().hasAny([field])
         || isText(data[field], maximumLength);
@@ -416,7 +421,7 @@ service cloud.firestore {
       function vendorIsValid() {
         let data = request.resource.data;
 
-        return isValidSku(vendorId)
+        return isValidVendorCode(vendorId)
           && data.keys().hasAll(['code', 'name'])
           && data.keys().hasOnly([
             'code',
@@ -492,6 +497,7 @@ service cloud.firestore {
           && request.resource.data.pricedBy == request.auth.uid)
         || (customerOwns()
           && resource.data.status == 'Pending'
+          && !resource.data.keys().hasAny(['deliveryId'])
           && changesOnly(['items', 'quantity', 'unit', 'status'])
           && wholeNumber(request.resource.data.quantity, 1, 1000000)
           && isFilledText(request.resource.data.items, 1000)
