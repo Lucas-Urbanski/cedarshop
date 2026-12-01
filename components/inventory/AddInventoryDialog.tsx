@@ -667,24 +667,6 @@ function StockDetailsFields() {
           required
         />
       </label>
-      <label className="inventory-field">
-        Oven-dry weight per piece (lb)
-        <input
-          name="dryWeightPerUnitLbs"
-          type="number"
-          min="0.01"
-          step="0.01"
-        />
-      </label>
-      <label className="inventory-field">
-        Moisture content (%)
-        <input
-          name="moisturePercent"
-          type="number"
-          min="0"
-          step="0.1"
-        />
-      </label>
     </div>
   );
 }
