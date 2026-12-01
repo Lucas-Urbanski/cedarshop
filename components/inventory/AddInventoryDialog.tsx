@@ -351,7 +351,8 @@ export default function AddInventoryDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
-  const [newSku, setNewSku] = useState("");
+  const [newSku, setNewSku] = useState(() => generateSku(""));
+  const [skuEdited, setSkuEdited] = useState(false);
 
   const activeSku = selectedSku || products[0]?.id || "";
   const selectedProduct = products.find((product) => product.id === activeSku);
@@ -464,6 +465,8 @@ export default function AddInventoryDialog({
             onClick={() => {
               setMode("new");
               setError("");
+              setNewSku(generateSku(newName));
+              setSkuEdited(false);
             }}
           >
             Create product
@@ -481,7 +484,10 @@ export default function AddInventoryDialog({
                       id="new-inventory-sku"
                       name="sku"
                       value={newSku}
-                      onChange={(event) => setNewSku(event.target.value)}
+                      onChange={(event) => {
+                        setNewSku(event.target.value);
+                        setSkuEdited(true);
+                      }}
                       required
                       maxLength={40}
                       pattern="[A-Za-z0-9_-]{3,40}"
@@ -492,7 +498,10 @@ export default function AddInventoryDialog({
                       className="inventory-secondary-button"
                       type="button"
                       disabled={saving}
-                      onClick={() => setNewSku(generateSku(newName))}
+                      onClick={() => {
+                        setNewSku(generateSku(newName));
+                        setSkuEdited(false);
+                      }}
                     >
                       Generate SKU
                     </button>
@@ -503,7 +512,10 @@ export default function AddInventoryDialog({
                   <input
                     name="name"
                     value={newName}
-                    onChange={(event) => setNewName(event.target.value)}
+                    onChange={(event) => {
+                      setNewName(event.target.value);
+                      if (!skuEdited) setNewSku(generateSku(event.target.value));
+                    }}
                     required
                     maxLength={120}
                   />

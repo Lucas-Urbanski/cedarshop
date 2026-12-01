@@ -18,6 +18,12 @@ const inputClass =
 const buttonClass =
   "rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50";
 
+function generateVendorCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(3));
+
+  return `ven-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
 const emptyVendor = {
   code: "",
   name: "",
@@ -92,7 +98,7 @@ function orderEmailHref(
 export default function VendorsPage() {
   const { items: vendors, loading, error: vendorsError } =
     useFirestoreCollection<VendorRecord>("vendors");
-  const [formValues, setFormValues] = useState(emptyVendor);
+  const [formValues, setFormValues] = useState(() => ({ ...emptyVendor }));
   const [editingCode, setEditingCode] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState("");
@@ -109,7 +115,7 @@ export default function VendorsPage() {
   );
 
   function resetForm() {
-    setFormValues(emptyVendor);
+    setFormValues({ ...emptyVendor, code: generateVendorCode() });
     setEditingCode(null);
     setFailure("");
   }
@@ -122,11 +128,12 @@ export default function VendorsPage() {
 
     try {
       const values = new FormData(event.currentTarget);
-      const code = String(values.get("code") ?? "").trim().toUpperCase();
+      const code =
+        String(values.get("code") ?? "").trim() || generateVendorCode();
       const name = String(values.get("name") ?? "").trim();
       const email = String(values.get("email") ?? "").trim();
 
-      if (!/^[A-Z0-9_-]{3,40}$/.test(code)) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$/.test(code)) {
         throw new Error("Use a vendor code with 3-40 letters, numbers, underscores or hyphens.");
       }
       if (!name || name.length > 200) {
@@ -308,6 +315,7 @@ export default function VendorsPage() {
                   setFormValues((current) => ({
                     ...current,
                     name: event.target.value,
+                    code: current.code || generateVendorCode(),
                   }))
                 }
               />
