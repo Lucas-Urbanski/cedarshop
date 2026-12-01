@@ -363,25 +363,6 @@ export default function VendorsPage() {
               />
             </label>
             <label className="space-y-1 text-sm font-medium">
-              Lead time (days)
-              <input
-                className={inputClass}
-                name="leadTimeDays"
-                type="number"
-                min="0"
-                max="3650"
-                step="1"
-                value={formValues.leadTimeDays}
-                disabled={saving}
-                onChange={(event) =>
-                  setFormValues((current) => ({
-                    ...current,
-                    leadTimeDays: event.target.value,
-                  }))
-                }
-              />
-            </label>
-            <label className="space-y-1 text-sm font-medium">
               Street address
               <input
                 className={inputClass}

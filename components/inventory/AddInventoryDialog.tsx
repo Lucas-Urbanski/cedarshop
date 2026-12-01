@@ -427,7 +427,6 @@ export default function AddInventoryDialog({
     >
       <header className="inventory-dialog-header">
         <div>
-          <p className="inventory-dialog-eyebrow">STOCK MANAGEMENT</p>
           <h2 id="add-inventory-title">Add inventory</h2>
         </div>
         <button
@@ -674,10 +673,6 @@ function StockDetailsFields() {
           step="0.1"
         />
       </label>
-      <p className="inventory-form-hint">
-        Enter both values to estimate current weight. Moisture is measured
-        against oven-dry weight.
-      </p>
     </div>
   );
 }
