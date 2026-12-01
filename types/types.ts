@@ -267,6 +267,22 @@ export interface Delivery {
   proofNote?: string;
 }
 
+export type DriverProfile = {
+  fullName?: string;
+  email?: string;
+};
+
+export interface ScheduleForm {
+  driverUid: string;
+  deliveryDate: string;
+  scheduledTime: string;
+  customer: string;
+  phone: string;
+  address: string;
+  city: string;
+  instructions: string;
+}
+
 export interface SignInFormValues {
   email: string;
   password: string;
@@ -295,6 +311,8 @@ export interface YardStock {
   bay: string;
   quantity: number;
   minimum: number;
+  dryWeightPerUnitLbs?: number;
+  moisturePercent?: number;
 }
 
 export interface YardWorkOrder {
@@ -348,14 +366,31 @@ export interface ProductCostRecord {
   cost: number;
 }
 
+export interface VendorRecord {
+  id: string;
+  code: string;
+  name: string;
+  contactName?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  province?: string;
+  postalCode?: string;
+  terms?: string;
+  leadTimeDays?: number;
+}
+
 export interface CustomerOrderRecord extends Order {
   customerUid: string;
+  requestType?: "Order" | "Quote";
   productType: string;
   dimensions: string;
   deliveryDate: string;
   deliveryAddress: string;
   notes: string;
   createdAt: string;
+  deliveryId?: string;
 }
 
 export interface DeliveryRecord extends DriverDelivery {
@@ -391,6 +426,7 @@ export interface SalesQuoteItemRecord {
 export interface SalesQuoteRecord {
   id: string;
   customerName: string;
+  customerEmail?: string;
   createdBy: string;
   createdAt: string;
   items: SalesQuoteItemRecord[];

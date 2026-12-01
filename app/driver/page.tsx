@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Package, Route, Search, Truck } from "lucide-react";
@@ -48,6 +48,27 @@ export default function DriverDashboardPage() {
   const [todayLabel, setTodayLabel] = useState("");
   const driverName = useAuthDisplayName("Driver");
   const userId = auth.currentUser?.uid ?? "";
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const now = new Date();
+      const localDate = new Date(
+        now.getTime() - now.getTimezoneOffset() * 60_000,
+      )
+        .toISOString()
+        .slice(0, 10);
+      setToday(localDate);
+      setTodayLabel(
+        now.toLocaleDateString(undefined, {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+        }),
+      );
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   const assignedFilters = useMemo(
     () => [

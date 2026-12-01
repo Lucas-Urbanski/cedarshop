@@ -23,16 +23,30 @@ export default function NewOrderPage() {
     deliveryAddress: "",
     notes: "",
   });
+  const [requestType, setRequestType] = useState<"Order" | "Quote">("Order");
+  const [minimumDeliveryDate, setMinimumDeliveryDate] = useState("");
 
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    const sku = new URLSearchParams(window.location.search).get("product");
-    if (sku && products.some((product) => product.id === sku)) {
-      setForm((current) => ({ ...current, productType: sku }));
-    }
-  }, [products]);
+    const frame = window.requestAnimationFrame(() => {
+      const searchParams = new URLSearchParams(window.location.search);
+      setRequestType(searchParams.get("mode") === "quote" ? "Quote" : "Order");
+      const product = searchParams.get("product");
+      if (product) {
+        setForm((current) => ({ ...current, productType: product }));
+      }
+      const now = new Date();
+      setMinimumDeliveryDate(
+        new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+          .toISOString()
+          .slice(0, 10),
+      );
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   function handleChange(
     event: React.ChangeEvent<
@@ -66,6 +80,10 @@ export default function NewOrderPage() {
       setMessage("Sign in again and enter a valid whole-number quantity.");
       return;
     }
+    if (!selectedProduct && form.productType !== "Other") {
+      setMessage("Select a valid lumber type.");
+      return;
+    }
 
     setIsSubmitting(true);
     setMessage("");
@@ -87,12 +105,17 @@ export default function NewOrderPage() {
         deliveryDate: form.deliveryDate,
         deliveryAddress: form.deliveryAddress.trim(),
         notes: form.notes.trim(),
+        requestType,
         total: 0,
         status: "Pending",
         createdAt: new Date().toISOString(),
       });
 
-      setMessage("Your order request has been submitted.");
+      setMessage(
+        requestType === "Quote"
+          ? "Your quote request has been submitted."
+          : "Your order request has been submitted.",
+      );
 
       setForm({
         productType: "",
@@ -106,7 +129,7 @@ export default function NewOrderPage() {
     } catch (error) {
       console.error("Could not submit order request.", error);
       setMessage(
-        `We couldn't submit your order request: ${
+        `We couldn't submit your ${requestType.toLowerCase()} request: ${
           error instanceof Error ? error.message : "Please try again."
         }`,
       );
@@ -123,7 +146,7 @@ export default function NewOrderPage() {
       <div className="mx-auto max-w-3xl">
         <div className="mb-6">
           <h1 className="mt-4 text-3xl font-bold text-gray-900">
-            New Order Request
+            {requestType === "Quote" ? "Request a Quote" : "New Order Request"}
           </h1>
         </div>
 
@@ -228,7 +251,7 @@ export default function NewOrderPage() {
                   step="1"
                   value={form.quantity}
                   onChange={handleChange}
-                  required
+                  required={requestType === "Order"}
                   className={inputClass}
                 />
               </div>
@@ -272,11 +295,7 @@ export default function NewOrderPage() {
                 id="deliveryDate"
                 name="deliveryDate"
                 type="date"
-                min={new Date(
-                  Date.now() - new Date().getTimezoneOffset() * 60_000,
-                )
-                  .toISOString()
-                  .slice(0, 10)}
+                min={minimumDeliveryDate}
                 value={form.deliveryDate}
                 onChange={handleChange}
                 required
@@ -297,7 +316,7 @@ export default function NewOrderPage() {
                 value={form.deliveryAddress}
                 onChange={handleChange}
                 placeholder="Enter the delivery address"
-                required
+                required={requestType === "Order"}
                 className={inputClass}
               />
             </div>
@@ -334,7 +353,11 @@ export default function NewOrderPage() {
               disabled={isSubmitting || productsLoading}
               className="rounded-lg bg-green-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50"
             >
-              {isSubmitting ? "Submitting…" : "Submit Order Request"}
+              {isSubmitting
+                ? "Submitting…"
+                : requestType === "Quote"
+                  ? "Submit Quote Request"
+                  : "Submit Order Request"}
             </button>
           </div>
         </form>

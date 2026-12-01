@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "emulators": "firebase emulators:start --project demo-cedarshop --only auth,firestore",
+    "seed:emulator": "node scripts/seed-emulator.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

@@ -21,6 +21,25 @@ import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 
 import type { ProductRecord } from "@/types/types";
 import type { YardStock, YardLocation } from "@/types/types";
+import { estimateWoodWeightLbs } from "@/utils/woodWeight";
+
+const locations: readonly YardLocation[] = [
+  "Outdoor yard",
+  "Warehouse",
+  "Kiln",
+];
+
+function estimatedWeightLabel(item: YardStock) {
+  const weight = estimateWoodWeightLbs(
+    item.quantity,
+    item.dryWeightPerUnitLbs,
+    item.moisturePercent,
+  );
+
+  return weight === null
+    ? "Weight profile not set"
+    : `Est. ${weight.toLocaleString()} lb`;
+}
 
 export default function InventoryPage() {
   const { data, update } = useYard();
@@ -59,9 +78,40 @@ export default function InventoryPage() {
     const bay = String(form.get("bay")).trim();
     const reason = String(form.get("reason")).trim();
     const nextLocation = String(form.get("location")) as YardLocation;
+    const dryWeightText = String(
+      form.get("dryWeightPerUnitLbs") ?? "",
+    ).trim();
+    const moistureText = String(form.get("moisturePercent") ?? "").trim();
+    const dryWeightPerUnitLbs = dryWeightText
+      ? Number(dryWeightText)
+      : editing.dryWeightPerUnitLbs;
+    const moisturePercent = moistureText
+      ? Number(moistureText)
+      : editing.moisturePercent;
 
-    if (!Number.isSafeInteger(quantity) || quantity < 0 || !bay || !reason) {
-      setError("Enter a valid whole-piece count, bay and reason.");
+    if (
+      !Number.isSafeInteger(quantity) ||
+      quantity < 0 ||
+      quantity > 1_000_000 ||
+      !bay ||
+      bay.length > 24 ||
+      !reason ||
+      reason.length > 240 ||
+      !locations.includes(nextLocation) ||
+      (dryWeightPerUnitLbs !== undefined &&
+        (!Number.isFinite(dryWeightPerUnitLbs) ||
+          dryWeightPerUnitLbs <= 0 ||
+          dryWeightPerUnitLbs > 100_000_000)) ||
+      (moisturePercent !== undefined &&
+        (!Number.isFinite(moisturePercent) ||
+          moisturePercent < 0 ||
+          moisturePercent > 100_000_000)) ||
+      (dryWeightPerUnitLbs === undefined) !==
+        (moisturePercent === undefined)
+    ) {
+      setError(
+        "Enter valid stock details. Weight estimates require both a positive oven-dry weight and non-negative moisture content.",
+      );
       return;
     }
 
@@ -71,7 +121,16 @@ export default function InventoryPage() {
         ...current,
         inventory: current.inventory.map((item) =>
           item.id === editing.id
-            ? { ...item, quantity, bay, location: nextLocation }
+            ? {
+                ...item,
+                quantity,
+                bay,
+                location: nextLocation,
+                ...(dryWeightPerUnitLbs !== undefined &&
+                moisturePercent !== undefined
+                  ? { dryWeightPerUnitLbs, moisturePercent }
+                  : {}),
+              }
             : item,
         ),
       }),
@@ -221,6 +280,7 @@ export default function InventoryPage() {
                   <td>
                     <strong>{item.quantity}</strong>
                     <small>Min. {item.minimum}</small>
+                    <small>{estimatedWeightLabel(item)}</small>
                   </td>
 
                   <td>
@@ -296,6 +356,34 @@ export default function InventoryPage() {
                 />
               </label>
             </div>
+
+            <div className="yard-form-grid">
+              <label>
+                Oven-dry weight per piece (lb)
+                <input
+                  name="dryWeightPerUnitLbs"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  defaultValue={editing.dryWeightPerUnitLbs ?? ""}
+                />
+              </label>
+
+              <label>
+                Moisture content (%)
+                <input
+                  name="moisturePercent"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  defaultValue={editing.moisturePercent ?? ""}
+                />
+              </label>
+            </div>
+            <p className="yard-muted">
+              Enter both values for an estimated total weight. Moisture is
+              measured against oven-dry weight.
+            </p>
 
             <label>
               Reason for adjustment

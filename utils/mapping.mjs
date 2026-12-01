@@ -4,12 +4,11 @@
 // Nothing here has been confirmed against a real export: the client data is
 // still held by the outgoing vendor, so every source column is a candidate
 // list rather than a fixed name, and every field carries a confidence level.
-// When the export arrives, correct the `source` arrays and re-check the
-// document shapes against firestore.rules.
+// When the export arrives, correct the `source` arrays and validate complete
+// document shapes against firestore.rules before enabling any importer.
 //
 // `mapRecord("items", row)` turns one source row into the Firestore documents
-// it would produce, which is the piece a backend function or one-off import
-// script needs. It touches nothing itself.
+// it would produce. It is a candidate preview only and touches nothing itself.
 
 export const CONFIDENCE = {
   high: "high", // near-certain name in any lumber ERP export
@@ -312,8 +311,8 @@ export const MAPPINGS = {
     status: "planned",
     id: ["VendorCode", "VendorNo", "SupplierCode", "VendorID"],
     note:
-      "No vendors collection or rules block yet; the admin vendor page is the " +
-      "next feature. Keep this mapping until that lands.",
+      "The vendor collection and admin page exist, but this candidate mapping " +
+      "stays disabled until a real export verifies the source fields and code format.",
     fields: [
       {
         target: "name",

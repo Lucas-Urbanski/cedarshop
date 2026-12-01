@@ -89,6 +89,8 @@ export default function SalesDashboard() {
   const [quoteItems, setQuoteItems] = useState<SalesQuoteItem[]>([]);
   const [discount, setDiscount] = useState(0);
   const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [emailDraftHref, setEmailDraftHref] = useState("");
   const [savingQuote, setSavingQuote] = useState(false);
   const [quoteMessage, setQuoteMessage] = useState("");
   const inventoryBySku = useMemo(
@@ -137,6 +139,7 @@ export default function SalesDashboard() {
   );
 
   function addToQuote(product: SalesProduct) {
+    setEmailDraftHref("");
     setQuoteItems((current) => {
       const existing = current.find((item) => item.product.id === product.id);
 
@@ -160,6 +163,7 @@ export default function SalesDashboard() {
   function updateQuantity(productId: string, value: number) {
     if (!Number.isFinite(value)) return;
 
+    setEmailDraftHref("");
     setQuoteItems((current) =>
       current.map((item) =>
         item.product.id === productId
@@ -176,6 +180,7 @@ export default function SalesDashboard() {
   }
 
   function removeFromQuote(productId: string) {
+    setEmailDraftHref("");
     setQuoteItems((current) =>
       current.filter((item) => item.product.id !== productId),
     );
@@ -184,9 +189,15 @@ export default function SalesDashboard() {
   async function saveQuote() {
     const user = auth.currentUser;
     if (!user || quoteItems.length === 0 || !customerName.trim()) return;
+    const recipient = customerEmail.trim();
+    if (recipient && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      setQuoteMessage("Enter a valid customer email address.");
+      return;
+    }
 
     setSavingQuote(true);
     setQuoteMessage("");
+    setEmailDraftHref("");
     const quoteRef = doc(collection(db, "salesQuotes"));
     try {
       await runTransaction(db, async (transaction) => {
@@ -219,6 +230,7 @@ export default function SalesDashboard() {
 
         transaction.set(quoteRef, {
           customerName: customerName.trim(),
+          ...(recipient ? { customerEmail: recipient } : {}),
           createdBy: user.uid,
           createdAt: new Date().toISOString(),
           items: quoteItems.map(({ product, quantity }, index) => ({
@@ -242,6 +254,33 @@ export default function SalesDashboard() {
       setQuoteItems([]);
       setDiscount(0);
       setCustomerName("");
+      setCustomerEmail("");
+      if (recipient) {
+        const body = [
+          `Hello ${customerName.trim()},`,
+          "",
+          "Here is your Cedar Shop quote:",
+          `Quote reference: ${quoteRef.id}`,
+          "",
+          ...quoteItems.map((item, index) => {
+            const line = totals.lines[index];
+            return `${item.quantity} x ${item.product.name} (${item.product.sku}) - ${money(line?.net ?? 0)} + ${GST_LABEL} ${money(line?.tax ?? 0)}`;
+          }),
+          "",
+          `Subtotal: ${money(totals.subtotal)}`,
+          `Discount (${safeDiscount}%): -${money(totals.discountAmount)}`,
+          `Taxable amount: ${money(totals.taxable)}`,
+          `${GST_LABEL} (${taxPercentLabel(totals.taxRate)}): ${money(totals.tax)}`,
+          `Total: ${money(totals.total)}`,
+          "",
+          "Please contact us if you have any questions.",
+          "Cedar Shop",
+        ].join("\n");
+        const subject = `Cedar Shop quote ${quoteRef.id}`;
+        setEmailDraftHref(
+          `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+        );
+      }
       setQuoteMessage("Quote saved.");
     } catch (error) {
       console.error("Could not save sales quote.", error);
@@ -389,6 +428,8 @@ export default function SalesDashboard() {
                 setQuoteItems([]);
                 setDiscount(0);
                 setCustomerName("");
+                setCustomerEmail("");
+                setEmailDraftHref("");
               }}
               className="rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-semibold hover:bg-[var(--surface-raised)]"
             >
@@ -407,8 +448,31 @@ export default function SalesDashboard() {
               id="customer-name"
               value={customerName}
               required
-              onChange={(event) => setCustomerName(event.target.value)}
+              onChange={(event) => {
+                setEmailDraftHref("");
+                setCustomerName(event.target.value);
+              }}
               placeholder="Enter customer name"
+              className={inputClass}
+            />
+          </div>
+          <div className="mb-5 max-w-md">
+            <label
+              htmlFor="customer-email"
+              className="mb-2 block text-sm font-semibold"
+            >
+              Customer Email (optional)
+            </label>
+            <input
+              id="customer-email"
+              type="email"
+              maxLength={200}
+              value={customerEmail}
+              onChange={(event) => {
+                setEmailDraftHref("");
+                setCustomerEmail(event.target.value);
+              }}
+              placeholder="customer@example.com"
               className={inputClass}
             />
           </div>
@@ -500,11 +564,12 @@ export default function SalesDashboard() {
                 max={100}
                 step={1}
                 value={discount}
-                onChange={(event) =>
+                onChange={(event) => {
+                  setEmailDraftHref("");
                   setDiscount(
                     Math.min(100, Math.max(0, Number(event.target.value) || 0)),
-                  )
-                }
+                  );
+                }}
                 className={inputClass}
               />
             </div>
@@ -539,7 +604,12 @@ export default function SalesDashboard() {
             </div>
           </div>
 
-          <div className="mt-5 flex justify-end">
+          <div className="mt-5 flex flex-wrap justify-end gap-3">
+            {emailDraftHref && (
+              <a className={primaryButton} href={emailDraftHref}>
+                Open quote email draft
+              </a>
+            )}
             <button
               type="button"
               onClick={saveQuote}

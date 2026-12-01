@@ -23,9 +23,11 @@ Confidence: `high` = near-certain, `medium` = plausible and worth checking first
 | sales | `salesQuotes` | ready | `InvoiceNumber`, `InvoiceNo`, `DocumentNo`, `OrderNumber` |
 | accounts | none yet | planned | `AccountNumber`, `AccountNo`, `GLAccount` |
 
-`ready` means the collection and its rules exist today. `planned` means the app
-has no home for that data yet; `mapRecord` refuses those families so nothing is
-imported into a collection that does not exist.
+`ready` means a target collection and rules exist today; it does not mean the
+source fields have been verified against ECI Spruce. `planned` means `mapRecord`
+keeps that family disabled because its target or source identity/document shape
+is not ready for import. No mapping here should be treated as authoritative
+until checked against a real export.
 
 ## Inventory master (stock, cost, retail price) (`items`)
 
@@ -45,17 +47,30 @@ Target: `inventory` plus `products`, `productCosts` (ready)
 | `grade` | `Grade`, `GradeCode` | medium |  |
 | `unit` | `StockingUnit`, `UOM`, `UnitOfMeasure`, `SellUnit` | medium |  |
 | `vendorCode` | `VendorCode`, `PrimaryVendor`, `Vendor`, `SupplierCode` | medium |  |
-| `weightPerUnitLbs` | `WeightPerUnit`, `LbsPerUnit`, `UnitWeight` | guess | Feeds the dry vs green weight engine; confirm the export is in pounds. |
-| `moisturePercent` | `MoisturePercent`, `MoistureContent`, `MCPercent`, `Moisture` | guess | Must land between 0 and 100 or firestore.rules rejects the write. |
+| `weightPerUnitLbs` | `WeightPerUnit`, `LbsPerUnit`, `UnitWeight` | guess | Candidate import field only; confirm units and basis before use. |
+| `moisturePercent` | `MoisturePercent`, `MoistureContent`, `MCPercent`, `Moisture` | guess | Candidate import field only; the rule accepts non-negative values and does not assume a 0-100 cap. |
 | `dryWeightLbs` | `DryWeight`, `DryWeightLbs`, `KilnDryWeight` | guess | Only present when the export carries a kiln-dry weight. |
 | `isGreenStock` | `GreenFlag`, `IsGreen`, `MoistureCode` | guess |  |
 | `active` | `ActiveFlag`, `Active`, `Discontinued`, `Status` | medium |  |
+
+The yard UI's estimated-weight profile uses the explicitly entered
+`dryWeightPerUnitLbs` and `moisturePercent` fields. The formula assumes moisture
+content is stated on an oven-dry basis. The candidate ECI fields above do not
+populate `dryWeightPerUnitLbs`; confirm the real export's units and basis first.
+Storage locations also have no configured weight capacity, so estimates are
+informational and do not claim to enforce safe capacity.
 
 ## Accounts receivable / customers (`customers`)
 
 Target: `users` (ready)
 
-User documents are keyed by Firebase Auth uid, not by customer code. Look the account up by email first and create it if it does not exist; the rest of the profile matches the users document shape.
+User documents are keyed by Firebase Auth uid, not by customer code. A future
+import must resolve each account to an Auth UID and create a valid profile;
+email alone is not a safe document key.
+
+This is only a field hypothesis: `mapRecord("customers", row)` does not
+provision an Auth account or resolve an email to a Firebase Auth UID. Do not
+import customer rows directly into `users`.
 
 | Firestore field | Guessed Spruce column(s) | Confidence | Note |
 | --- | --- | --- | --- |
@@ -71,9 +86,12 @@ User documents are keyed by Firebase Auth uid, not by customer code. Look the ac
 
 ## Vendors / timber suppliers (`vendors`)
 
-Target: `vendors` (planned)
+Target: `vendors` (collection, rules, and admin directory now exist; ECI import
+is still disabled)
 
-No vendors collection or rules block yet; the admin vendor page is the next feature. Keep this mapping until that lands.
+The source columns below are guesses only. `mapRecord("vendors", row)` remains
+disabled until a real export verifies the source fields and confirms that the
+vendor identifier can be used as the app's normalized vendor code.
 
 | Firestore field | Guessed Spruce column(s) | Confidence | Note |
 | --- | --- | --- | --- |
@@ -88,11 +106,19 @@ No vendors collection or rules block yet; the admin vendor page is the next feat
 | `terms` | `Terms`, `TermsCode`, `PaymentTerms` | medium |  |
 | `leadTimeDays` | `LeadTimeDays`, `LeadTime`, `DaysToDeliver` | guess |  |
 
+The app requires a normalized `code` field that matches the vendor document ID.
+The current candidate mapper does not emit that field, so the mapping is
+intentionally not enabled for imports.
+
 ## Sales history / invoices (`sales`)
 
-Target: `salesQuotes` (ready)
+Target: `salesQuotes` (collection exists; this mapping is not import-ready)
 
-Historical invoices land in salesQuotes because it is the only priced sales collection today. Set createdBy to the importing staff uid, and keep taxRate at 0.05 so the GST checks in firestore.rules hold.
+This candidate is not an import-ready invoice schema. `salesQuotes` requires
+authenticated ownership and quote line items; the current mapping only lists
+invoice-level totals and cannot produce those required fields. Do not import
+historical invoices as quotes. A dedicated invoice collection and a real export
+are needed before reverse-engineering this workflow.
 
 | Firestore field | Guessed Spruce column(s) | Confidence | Note |
 | --- | --- | --- | --- |

@@ -157,7 +157,7 @@ function ProductCard({ product }: ProductCardProps) {
             Request
           </Link>
           <Link
-            href={`/portal/?product=${encodeURIComponent(product.sku)}`}
+            href={`/portal/newOrders/?mode=quote&product=${encodeURIComponent(product.sku)}`}
             className="productAction productQuoteAction"
             aria-label={`Request a quote for ${product.name}`}
           >

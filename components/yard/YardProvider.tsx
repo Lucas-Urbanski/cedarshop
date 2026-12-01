@@ -11,7 +11,10 @@ import {
 import {
   collection,
   doc,
+  limit,
   onSnapshot,
+  orderBy,
+  query,
   writeBatch,
   type DocumentData,
 } from "firebase/firestore";
@@ -59,18 +62,22 @@ export function YardProvider({ children }: ChildrenProps) {
   const [notice, setNotice] = useState("");
   const dataRef = useRef(data);
   const updateQueue = useRef(Promise.resolve(true));
+  const loadedCollections = useRef(new Set<string>());
+  const loadFailed = useRef(false);
 
   useEffect(() => {
     let active = true;
-    let loadedCollections = 0;
-    const markLoaded = () => {
-      loadedCollections += 1;
-      if (active && loadedCollections === 4) setReady(true);
+    const markLoaded = (name: string) => {
+      loadedCollections.current.add(name);
+      if (active && loadedCollections.current.size === 4) setReady(true);
     };
     const handleError = (name: string, error: Error) => {
       console.error(`Could not load yard ${name}.`, error);
       if (active) {
-        setNotice(`Could not load yard ${name}. Check your connection and try again.`);
+        loadFailed.current = true;
+        setNotice(
+          `Could not load yard ${name}. Restore your connection and reload before making changes.`,
+        );
         setReady(true);
       }
     };
@@ -81,12 +88,12 @@ export function YardProvider({ children }: ChildrenProps) {
         (snapshot) => {
           if (!active) return;
           const inventory = snapshot.docs.map(
-            (entry) => ({ id: entry.id, ...entry.data() }) as InventoryRecord,
+            (entry) => ({ ...entry.data(), id: entry.id }) as InventoryRecord,
           );
           const next = { ...dataRef.current, inventory };
           dataRef.current = next;
           setData(next);
-          markLoaded();
+          markLoaded("inventory");
         },
         (error) => handleError("inventory", error),
       ),
@@ -96,12 +103,12 @@ export function YardProvider({ children }: ChildrenProps) {
           if (!active) return;
           const orders = snapshot.docs.map(
             (entry) =>
-              ({ id: entry.id, ...entry.data() }) as YardWorkOrderRecord,
+              ({ ...entry.data(), id: entry.id }) as YardWorkOrderRecord,
           );
           const next = { ...dataRef.current, orders };
           dataRef.current = next;
           setData(next);
-          markLoaded();
+          markLoaded("work orders");
         },
         (error) => handleError("work orders", error),
       ),
@@ -111,31 +118,33 @@ export function YardProvider({ children }: ChildrenProps) {
           if (!active) return;
           const losses = snapshot.docs.map(
             (entry) =>
-              ({ id: entry.id, ...entry.data() }) as YardLossRecord,
+              ({ ...entry.data(), id: entry.id }) as YardLossRecord,
           );
           const next = { ...dataRef.current, losses };
           dataRef.current = next;
           setData(next);
-          markLoaded();
+          markLoaded("loss reports");
         },
         (error) => handleError("loss reports", error),
       ),
       onSnapshot(
-        collection(db, "yardActivity"),
+        query(
+          collection(db, "yardActivity"),
+          orderBy("at", "desc"),
+          limit(30),
+        ),
         (snapshot) => {
           if (!active) return;
           const activity = snapshot.docs
             .map(
               (entry) =>
-                ({ id: entry.id, ...entry.data() }) as YardActivityRecord,
+                ({ ...entry.data(), id: entry.id }) as YardActivityRecord,
             )
-            .sort((a, b) => b.at.localeCompare(a.at))
-            .slice(0, 30)
             .map(({ id, text, at }) => ({ id, text, at }));
           const next = { ...dataRef.current, activity };
           dataRef.current = next;
           setData(next);
-          markLoaded();
+          markLoaded("activity");
         },
         (error) => handleError("activity", error),
       ),
@@ -156,6 +165,12 @@ export function YardProvider({ children }: ChildrenProps) {
         const user = auth.currentUser;
         if (!user || !ready) {
           setNotice("Wait for the yard workspace to finish loading, then try again.");
+          return false;
+        }
+        if (loadFailed.current) {
+          setNotice(
+            "Yard data could not be fully loaded. Restore your connection and reload before making changes.",
+          );
           return false;
         }
 

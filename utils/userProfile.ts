@@ -88,6 +88,7 @@ async function createDefaultProfile(user: User): Promise<DocumentData> {
     email: user.email ?? "",
     fullName: getUserDisplayName(user),
     role: "customer",
+    authorized: false,
     createdAt: new Date(),
     shippingAddress: {
       street: "",
@@ -102,9 +103,9 @@ async function createDefaultProfile(user: User): Promise<DocumentData> {
 }
 
 /**
- * Resolves the signed-in user's role and name, repairing a missing profile and
- * surviving a transient profile read failure. Callers get a usable account
- * instead of a dead end, so a valid user is never blocked by profile lookup.
+ * Resolves the signed-in user's role and name, repairing a missing profile.
+ * Lookup and provisioning failures must propagate so callers do not authorize
+ * an account using a fabricated customer role.
  */
 export async function loadSignedInAccount(
   user: User,
@@ -112,23 +113,11 @@ export async function loadSignedInAccount(
   const fallbackName = getUserDisplayName(user);
   const email = user.email ?? "";
 
-  let snapshot: DocumentSnapshot;
-
-  try {
-    snapshot = await readProfileDocument(user.uid);
-  } catch (error: unknown) {
-    console.error("Could not read the signed-in user's profile.", error);
-    return { role: "Customer", fullName: fallbackName, email, profile: {} };
-  }
+  const snapshot = await readProfileDocument(user.uid);
 
   if (!snapshot.exists()) {
-    try {
-      const profile = await createDefaultProfile(user);
-      return { role: "Customer", fullName: fallbackName, email, profile };
-    } catch (error: unknown) {
-      console.error("Could not create the missing user profile.", error);
-      return { role: "Customer", fullName: fallbackName, email, profile: {} };
-    }
+    const profile = await createDefaultProfile(user);
+    return { role: "Customer", fullName: fallbackName, email, profile };
   }
 
   const profile = snapshot.data();

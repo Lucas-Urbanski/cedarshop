@@ -3,19 +3,21 @@
 import { useEffect, useState } from "react";
 import { Check, Download, Smartphone } from "lucide-react";
 
-import type { YardInstallPrompt } from "@/types/types";
+import type { InstallPrompt } from "@/types/types";
 
 export default function DriverInstallCard() {
-  const [install, setInstall] = useState<YardInstallPrompt | null>(null);
+  const [install, setInstall] = useState<InstallPrompt | null>(null);
   const [installed, setInstalled] = useState(false);
   const [help, setHelp] = useState(false);
 
   useEffect(() => {
-    setInstalled(window.matchMedia("(display-mode: standalone)").matches);
+    const frame = window.requestAnimationFrame(() => {
+      setInstalled(window.matchMedia("(display-mode: standalone)").matches);
+    });
 
     const capturePrompt = (event: Event) => {
       event.preventDefault();
-      setInstall(event as YardInstallPrompt);
+      setInstall(event as InstallPrompt);
     };
     const installationFinished = () => {
       setInstalled(true);
@@ -25,6 +27,7 @@ export default function DriverInstallCard() {
     window.addEventListener("beforeinstallprompt", capturePrompt);
     window.addEventListener("appinstalled", installationFinished);
     return () => {
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("beforeinstallprompt", capturePrompt);
       window.removeEventListener("appinstalled", installationFinished);
     };

@@ -13,9 +13,10 @@ import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type {
   CustomerOrderRecord,
   DeliveryRecord,
-  DriverProfileRecord,
-} from "@/types/business";
-import type { Identified } from "@/types/types";
+  DriverProfile,
+  Identified,
+  ScheduleForm,
+} from "@/types/types";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
 import { db } from "@/utils/firebase";
 
@@ -58,20 +59,9 @@ function localToday() {
     .slice(0, 10);
 }
 
-interface ScheduleForm {
-  driverUid: string;
-  deliveryDate: string;
-  scheduledTime: string;
-  customer: string;
-  phone: string;
-  address: string;
-  city: string;
-  instructions: string;
-}
-
 export default function AdminDeliveriesPage() {
   const pendingFilters = useMemo(
-    () => [where("status", "in", ["Pending", "In Progress"])],
+    () => [where("status", "==", "In Progress")],
     [],
   );
   const driverFilters = useMemo(
@@ -82,7 +72,7 @@ export default function AdminDeliveriesPage() {
     "orders",
     pendingFilters,
   );
-  const drivers = useFirestoreCollection<DriverProfileRecord>(
+  const drivers = useFirestoreCollection<DriverProfile>(
     "users",
     driverFilters,
   );
@@ -154,8 +144,13 @@ export default function AdminDeliveriesPage() {
             }
           : current,
       );
-    } catch (caughtError) {
+    } catch (caughtError: unknown) {
       console.error("Could not load the customer profile.", caughtError);
+      setError(
+        caughtError instanceof Error
+          ? `Could not load customer details: ${caughtError.message}`
+          : "Could not load customer details. Please try again.",
+      );
     }
   }
 
@@ -200,7 +195,7 @@ export default function AdminDeliveriesPage() {
         if (current.deliveryId) {
           throw new Error("This order already has a scheduled delivery.");
         }
-        if (!["Pending", "In Progress"].includes(current.status)) {
+        if (current.status !== "In Progress") {
           throw new Error(`Orders that are ${current.status} cannot be scheduled.`);
         }
 

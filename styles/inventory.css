@@ -114,6 +114,10 @@
   gap: 14px;
 }
 
+.inventory-form-grid > .inventory-form-hint {
+  grid-column: 1 / -1;
+}
+
 .inventory-field {
   display: grid;
   min-width: 0;
@@ -141,6 +145,23 @@
 .inventory-field select:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.inventory-sku-row {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.inventory-sku-row input {
+  width: 0;
+  flex: 1;
+}
+
+.inventory-sku-row .inventory-secondary-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .inventory-form-hint {
@@ -211,5 +232,9 @@
   .inventory-primary-button,
   .inventory-secondary-button {
     width: 100%;
+  }
+
+  .inventory-sku-row .inventory-secondary-button {
+    width: auto;
   }
 }

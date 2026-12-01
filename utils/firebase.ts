@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
+  connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
   sendEmailVerification,
@@ -10,15 +11,19 @@ import {
 } from "firebase/auth";
 import {
   doc,
-  getDoc,
+  connectFirestoreEmulator,
   getFirestore,
   setDoc,
 } from "firebase/firestore";
 
+const useFirebaseEmulators =
+  process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true";
 const firebaseConfig = {
-  apiKey: "AIzaSyCOjp11Q38wtRZq0o_fe2n3otZvAxoQgr4",
+  apiKey: useFirebaseEmulators
+    ? "demo-api-key"
+    : "AIzaSyCOjp11Q38wtRZq0o_fe2n3otZvAxoQgr4",
   authDomain: "cedarshoplms.firebaseapp.com",
-  projectId: "cedarshoplms",
+  projectId: useFirebaseEmulators ? "demo-cedarshop" : "cedarshoplms",
   storageBucket: "cedarshoplms.firebasestorage.app",
   messagingSenderId: "281111715337",
   appId: "1:281111715337:web:59d743a0e415101ff122d8",
@@ -29,6 +34,40 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+if (useFirebaseEmulators && typeof window !== "undefined") {
+  const host =
+    process.env.NEXT_PUBLIC_FIREBASE_EMULATOR_HOST ?? "127.0.0.1";
+  if (host !== "127.0.0.1" && host !== "localhost") {
+    throw new Error(
+      "Firebase emulators may only be configured with a local host.",
+    );
+  }
+
+  const authPort = Number(
+    process.env.NEXT_PUBLIC_AUTH_EMULATOR_PORT ?? "9098",
+  );
+  const firestorePort = Number(
+    process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_PORT ?? "8089",
+  );
+  if (
+    !Number.isInteger(authPort) ||
+    authPort < 1 ||
+    authPort > 65535 ||
+    !Number.isInteger(firestorePort) ||
+    firestorePort < 1 ||
+    firestorePort > 65535
+  ) {
+    throw new Error("Firebase emulator ports must be valid TCP ports.");
+  }
+
+  connectAuthEmulator(
+    auth,
+    `http://${host}:${authPort}`,
+    { disableWarnings: true },
+  );
+  connectFirestoreEmulator(db, host, firestorePort);
+}
 
 function getPermissionMessage(error: unknown, context: string) {
   const code =
@@ -60,32 +99,6 @@ export async function signInWithGoogle() {
     },
   );
 
-  // The account is authenticated at this point. A profile read or write that
-  // fails (a token that has not reached Firestore yet, or a rules denial) must
-  // not bounce the user back to the sign-in form; the app provisions the
-  // profile on the next screen instead.
-  try {
-    const profileRef = doc(db, "users", user.uid);
-    const profileSnapshot = await getDoc(profileRef);
-
-    if (!profileSnapshot.exists()) {
-      await setDoc(profileRef, {
-        uid: user.uid,
-        email: user.email,
-        fullName: user.displayName ?? "",
-        role: "customer",
-        createdAt: new Date(),
-        shippingAddress: {
-          street: "",
-          city: "",
-          postalCode: "",
-        },
-      });
-    }
-  } catch (error: unknown) {
-    console.error("Could not prepare the Google profile.", error);
-  }
-
   return user;
 }
 
@@ -104,6 +117,7 @@ export async function registerShopUser(
       email: user.email,
       fullName,
       role: "customer",
+      authorized: false,
       createdAt: new Date(),
       shippingAddress: {
         street: "",

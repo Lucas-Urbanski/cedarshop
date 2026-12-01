@@ -43,7 +43,7 @@ export default function useFirestoreCollection<T extends DocumentData>(
           query: queryRef,
           items: snapshot.docs.map(
             (document) =>
-              ({ id: document.id, ...document.data() }) as Identified<T>,
+              ({ ...document.data(), id: document.id }) as Identified<T>,
           ),
         });
         setFailure(null);

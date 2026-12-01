@@ -1,7 +1,7 @@
 rules_version = '2';
 
-// The Cedar Shop Lumber Management System — Organized Firestore Ruleset.
-// Active collections: users, products, inventory, vendors, orders, deliveries, reports.
+// The Cedar Shop Lumber Management System — Firestore rules.
+// Data collections are explicitly matched below; all others are denied.
 // Any collection without a match block below is denied by default.
 
 service cloud.firestore {
@@ -32,7 +32,10 @@ service cloud.firestore {
     // Roles are stored lowercase by the app; capitalised values are kept for
     // backwards compatibility with earlier accounts.
     function hasRole(role, legacyRole) {
-      return profileExists() && get(profilePath()).data.role in [role, legacyRole];
+      return profileExists()
+        && get(profilePath()).data.role in [role, legacyRole]
+        && (!get(profilePath()).data.keys().hasAny(['authorized'])
+          || get(profilePath()).data.authorized == true);
     }
 
     function isAdmin() {
@@ -53,6 +56,10 @@ service cloud.firestore {
 
     function isCustomer() {
       return hasRole('customer', 'Customer');
+    }
+
+    function customerOwns() {
+      return isCustomer() && resource.data.customerUid == request.auth.uid;
     }
 
     function isYardStaff() {
@@ -85,6 +92,192 @@ service cloud.firestore {
 
     function isValidSku(sku) {
       return sku is string && sku.matches('^[A-Z0-9_-]{3,40}$');
+    }
+
+    function optionalText(data, field, maximumLength) {
+      return !data.keys().hasAny([field])
+        || isText(data[field], maximumLength);
+    }
+
+    function optionalNonNegativeNumber(data, field) {
+      return !data.keys().hasAny([field])
+        || (data[field] is number
+          && data[field] >= 0
+          && data[field] <= 100000000);
+    }
+
+    function shippingAddressIsValid(data) {
+      return !data.keys().hasAny(['shippingAddress'])
+        || (data.shippingAddress is map
+          && data.shippingAddress.keys().hasOnly([
+            'street',
+            'city',
+            'province',
+            'postalCode'
+          ])
+          && optionalText(data.shippingAddress, 'street', 200)
+          && optionalText(data.shippingAddress, 'city', 100)
+          && optionalText(data.shippingAddress, 'province', 100)
+          && optionalText(data.shippingAddress, 'postalCode', 20));
+    }
+
+    function productIsValid(sku) {
+      let data = request.resource.data;
+
+      return isValidSku(sku)
+        && data.keys().hasAll(['name', 'price'])
+        && data.keys().hasOnly([
+          'sku',
+          'name',
+          'price',
+          'species',
+          'dimensions',
+          'unit',
+          'grade',
+          'vendorCode',
+          'active'
+        ])
+        && (!data.keys().hasAny(['sku']) || data.sku == sku)
+        && isFilledText(data.name, 120)
+        && isMoney(data.price)
+        && optionalText(data, 'species', 80)
+        && optionalText(data, 'dimensions', 80)
+        && optionalText(data, 'unit', 40)
+        && optionalText(data, 'grade', 80)
+        && optionalText(data, 'vendorCode', 80)
+        && (!data.keys().hasAny(['active']) || data.active is bool);
+    }
+
+    function stockShapeIsValid(sku) {
+      let data = request.resource.data;
+
+      return isValidSku(sku)
+        && data.keys().hasAll(['name', 'location', 'quantity'])
+        && data.keys().hasOnly([
+          'sku',
+          'name',
+          'dimensions',
+          'location',
+          'bay',
+          'quantity',
+          'minimum',
+          'species',
+          'grade',
+          'unit',
+          'vendorCode',
+          'weightPerUnitLbs',
+          'dryWeightLbs',
+          'dryWeightPerUnitLbs',
+          'moisturePercent',
+          'isGreenStock',
+          'active'
+        ])
+        && (!data.keys().hasAny(['sku']) || data.sku == sku)
+        && isFilledText(data.name, 120)
+        && optionalText(data, 'dimensions', 80)
+        && optionalText(data, 'bay', 24)
+        && data.location in ['Outdoor yard', 'Warehouse', 'Kiln']
+        && wholeNumber(data.quantity, 0, 1000000)
+        && (!data.keys().hasAny(['minimum'])
+          || wholeNumber(data.minimum, 0, 1000000))
+        && optionalText(data, 'species', 80)
+        && optionalText(data, 'grade', 80)
+        && optionalText(data, 'unit', 40)
+        && optionalText(data, 'vendorCode', 80)
+        && optionalNonNegativeNumber(data, 'weightPerUnitLbs')
+        && optionalNonNegativeNumber(data, 'dryWeightLbs')
+        && optionalNonNegativeNumber(data, 'dryWeightPerUnitLbs')
+        && optionalNonNegativeNumber(data, 'moisturePercent')
+        && (!data.keys().hasAny(['dryWeightPerUnitLbs', 'moisturePercent'])
+          || (data.keys().hasAll(['dryWeightPerUnitLbs', 'moisturePercent'])
+            && data.dryWeightPerUnitLbs > 0))
+        && (!data.keys().hasAny(['isGreenStock']) || data.isGreenStock is bool)
+        && (!data.keys().hasAny(['active']) || data.active is bool);
+    }
+
+    function workOrderIsValid() {
+      let data = request.resource.data;
+
+      return data.keys().hasAll([
+          'title',
+          'stockId',
+          'quantity',
+          'cutLength',
+          'dropCut',
+          'due',
+          'priority',
+          'status',
+          'notes',
+          'createdBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'stockId',
+          'quantity',
+          'cutLength',
+          'dropCut',
+          'due',
+          'priority',
+          'status',
+          'notes',
+          'createdBy',
+          'updatedAt'
+        ])
+        && isFilledText(data.title, 120)
+        && isValidSku(data.stockId)
+        && wholeNumber(data.quantity, 1, 1000000)
+        && data.cutLength is number
+        && data.cutLength >= 0
+        && data.cutLength <= 1000000
+        && data.dropCut is number
+        && data.dropCut >= 0
+        && data.dropCut <= 1000000
+        && isFilledText(data.due, 40)
+        && data.priority in ['Normal', 'High']
+        && data.status in ['Queued', 'In progress', 'Completed']
+        && isText(data.notes, 600)
+        && isFilledText(data.createdBy, 128)
+        && isFilledText(data.updatedAt, 40);
+    }
+
+    function lossReportIsValid() {
+      let data = request.resource.data;
+
+      return data.keys().hasAll([
+          'stockId',
+          'quantity',
+          'reason',
+          'notes',
+          'photo',
+          'created',
+          'status',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'stockId',
+          'quantity',
+          'reason',
+          'notes',
+          'photo',
+          'created',
+          'status',
+          'createdBy',
+          'reviewedBy',
+          'reviewedAt'
+        ])
+        && isValidSku(data.stockId)
+        && wholeNumber(data.quantity, 1, 1000000)
+        && data.reason in ['Yard damage', 'Transport damage', 'Other']
+        && isText(data.notes, 600)
+        && isText(data.photo, 500000)
+        && isFilledText(data.created, 40)
+        && data.status in ['Pending review', 'Approved', 'Rejected']
+        && isFilledText(data.createdBy, 128)
+        && (!data.keys().hasAny(['reviewedBy', 'reviewedAt'])
+          || (data.keys().hasAll(['reviewedBy', 'reviewedAt'])
+            && isFilledText(data.reviewedBy, 128)
+            && data.reviewedAt is timestamp));
     }
 
     // =========================================================================
@@ -130,26 +323,43 @@ service cloud.firestore {
           'role',
           'authorized',
           'paymentCredentials',
-          'createdAt'
+          'createdAt',
+          'shippingAddress',
+          'phone',
+          'company'
         ])
         && request.resource.data.uid == userId
         && request.resource.data.email == request.auth.token.email
         && isFilledText(request.resource.data.fullName, 120)
         && request.resource.data.role == 'customer'
-        && request.resource.data.authorized == false
+        && (!request.resource.data.keys().hasAny(['authorized'])
+          || request.resource.data.authorized == false)
         && request.resource.data.createdAt is timestamp
-        && paymentCredentialsValid();
+        && paymentCredentialsValid()
+        && shippingAddressIsValid(request.resource.data)
+        && optionalText(request.resource.data, 'phone', 40)
+        && optionalText(request.resource.data, 'company', 200);
 
       allow update: if (signedIn()
           && request.auth.uid == userId
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.email == resource.data.email
           && request.resource.data.role == resource.data.role
-          && request.resource.data.authorized == resource.data.authorized
+          && (!resource.data.keys().hasAny(['authorized'])
+            || request.resource.data.authorized == resource.data.authorized)
           && request.resource.data.createdAt == resource.data.createdAt
-          && changesOnly(['fullName', 'paymentCredentials'])
+          && changesOnly([
+            'fullName',
+            'paymentCredentials',
+            'phone',
+            'company',
+            'shippingAddress'
+          ])
           && isFilledText(request.resource.data.fullName, 120)
-          && paymentCredentialsValid())
+          && paymentCredentialsValid()
+          && shippingAddressIsValid(request.resource.data)
+          && optionalText(request.resource.data, 'phone', 40)
+          && optionalText(request.resource.data, 'company', 200))
         || (isAdmin()
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.email == resource.data.email
@@ -174,41 +384,14 @@ service cloud.firestore {
     // =========================================================================
 
     match /products/{sku} {
-      function productIsValid() {
-        let data = request.resource.data;
-
-        return isValidSku(sku)
-          && data.keys().hasAll([
-            'sku',
-            'name',
-            'price'
-          ])
-          && data.keys().hasOnly([
-            'sku',
-            'name',
-            'price',
-            'species',
-            'dimensions',
-            'unit',
-            'active'
-          ])
-          && data.sku == sku
-          && isFilledText(data.name, 120)
-          && isMoney(data.price)
-          && (!data.keys().hasAny(['species']) || isText(data.species, 80))
-          && (!data.keys().hasAny(['dimensions']) || isText(data.dimensions, 80))
-          && (!data.keys().hasAny(['unit']) || isText(data.unit, 40))
-          && (!data.keys().hasAny(['active']) || data.active is bool);
-      }
-
       allow get, list: if true;
 
-      allow create: if productIsValid()
+      allow create: if productIsValid(sku)
         && (isAdmin()
           || (isFloorStaff()
-            && request.resource.data.keys().hasOnly(['sku', 'name', 'price'])));
+            && request.resource.data.keys().hasOnly(['name', 'price'])));
 
-      allow update: if productIsValid()
+      allow update: if productIsValid(sku)
         && (isAdmin()
           || (isFloorStaff()
             && changesOnly(['name', 'price'])));
@@ -217,35 +400,69 @@ service cloud.firestore {
     }
 
     match /inventory/{sku} {
-      function stockShapeIsValid() {
-        let data = request.resource.data;
-
-        return isValidSku(sku)
-          && data.keys().hasAll([
-            'sku',
-            'name',
-            'location',
-            'quantity'
-          ])
-          && data.sku == sku
-          && isFilledText(data.name, 120)
-          && data.location in ['Outdoor yard', 'Warehouse', 'Kiln']
-          && wholeNumber(data.quantity, 0, 1000000);
-      }
-
       allow get, list: if signedIn();
 
       allow create: if (isYardStaff() || isSalesStaff())
-        && stockShapeIsValid();
+        && stockShapeIsValid(sku);
 
       allow update: if isAdmin()
         || ((isFloorStaff() || isSalesStaff())
-          && changesOnly(['quantity', 'location', 'name'])
-          && wholeNumber(request.resource.data.quantity, 0, 1000000)
-          && request.resource.data.location in ['Outdoor yard', 'Warehouse', 'Kiln']
-          && isFilledText(request.resource.data.name, 120));
+          && changesOnly([
+            'quantity',
+            'location',
+            'name',
+            'dryWeightPerUnitLbs',
+            'moisturePercent'
+          ])
+          && stockShapeIsValid(sku));
 
       allow delete: if isAdmin();
+    }
+
+    match /productCosts/{sku} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isMoney(request.resource.data.cost)
+        && request.resource.data.keys().hasOnly(['cost']);
+      allow delete: if isAdmin();
+    }
+
+    match /yardWorkOrders/{workOrderId} {
+      allow get, list: if isYardStaff();
+      allow create: if isYardStaff()
+        && workOrderIsValid()
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isYardStaff()
+        && workOrderIsValid()
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isAdmin();
+    }
+
+    match /yardLossReports/{reportId} {
+      allow get, list: if isYardStaff();
+      allow create: if isYardStaff()
+        && lossReportIsValid()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'Pending review'
+        && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt']);
+      allow update: if isAdmin()
+        && resource.data.status == 'Pending review'
+        && lossReportIsValid()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.status in ['Approved', 'Rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && changesOnly(['status', 'reviewedBy', 'reviewedAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /yardActivity/{activityId} {
+      allow get, list: if isYardStaff();
+      allow create: if isYardStaff()
+        && request.resource.data.keys().hasOnly(['text', 'at', 'createdBy'])
+        && isFilledText(request.resource.data.text, 600)
+        && isFilledText(request.resource.data.at, 40)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if false;
     }
 
     // =========================================================================
@@ -256,14 +473,38 @@ service cloud.firestore {
       function vendorIsValid() {
         let data = request.resource.data;
 
-        return data.keys().hasAll(['name'])
+        return isValidSku(vendorId)
+          && data.keys().hasAll(['code', 'name'])
+          && data.keys().hasOnly([
+            'code',
+            'name',
+            'contactName',
+            'email',
+            'phone',
+            'address',
+            'city',
+            'province',
+            'postalCode',
+            'terms',
+            'leadTimeDays'
+          ])
+          && data.code == vendorId
           && isFilledText(data.name, 200)
-          && (!data.keys().hasAny(['email']) || isText(data.email, 200))
-          && (!data.keys().hasAny(['phone']) || isText(data.phone, 40));
+          && optionalText(data, 'contactName', 120)
+          && optionalText(data, 'email', 200)
+          && optionalText(data, 'phone', 40)
+          && optionalText(data, 'address', 200)
+          && optionalText(data, 'city', 100)
+          && optionalText(data, 'province', 100)
+          && optionalText(data, 'postalCode', 20)
+          && optionalText(data, 'terms', 120)
+          && (!data.keys().hasAny(['leadTimeDays'])
+            || wholeNumber(data.leadTimeDays, 0, 3650));
       }
 
       allow get, list: if isAdmin() || isSalesStaff() || isFloorStaff();
-      allow create, update, delete: if isAdmin() && vendorIsValid();
+      allow create, update: if isAdmin() && vendorIsValid();
+      allow delete: if isAdmin();
     }
 
     // =========================================================================
@@ -273,7 +514,7 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow get, list: if isAdmin()
         || isSalesStaff()
-        || (isCustomer() && resource.data.customerUid == request.auth.uid);
+        || customerOwns();
       allow create: if isCustomer()
         && request.resource.data.customerUid == request.auth.uid
         && request.resource.data.status == 'Pending'
@@ -282,14 +523,62 @@ service cloud.firestore {
         && request.resource.data.quantity > 0
         && request.resource.data.quantity <= 1000000
         && request.resource.data.items is string
+        && (!request.resource.data.keys().hasAny(['requestType'])
+          || request.resource.data.requestType in ['Order', 'Quote'])
         && request.resource.data.deliveryAddress is string;
       allow update: if isAdmin()
-        || isSalesStaff()
+        || (isSalesStaff()
+          && resource.data.status == 'Pending'
+          && request.resource.data.status == 'In Progress'
+          && changesOnly([
+            'subtotal',
+            'tax',
+            'taxRate',
+            'total',
+            'status',
+            'pricedAt',
+            'pricedBy'
+          ])
+          && isMoney(request.resource.data.subtotal)
+          && isMoney(request.resource.data.tax)
+          && isMoney(request.resource.data.total)
+          && request.resource.data.taxRate == 0.05
+          && request.resource.data.total
+            == request.resource.data.subtotal + request.resource.data.tax
+          && isFilledText(request.resource.data.pricedAt, 40)
+          && request.resource.data.pricedBy == request.auth.uid)
         || (customerOwns()
           && resource.data.status == 'Pending'
-          && changesOnly(['quantity', 'status'])
+          && changesOnly(['items', 'quantity', 'unit', 'status'])
           && wholeNumber(request.resource.data.quantity, 1, 1000000)
+          && isFilledText(request.resource.data.items, 1000)
+          && isFilledText(request.resource.data.unit, 40)
           && request.resource.data.status in ['Pending', 'Cancelled']);
+      allow update: if isDriver()
+        && resource.data.deliveryId is string
+        && existsAfter(
+          /databases/$(database)/documents/deliveries/$(resource.data.deliveryId)
+        )
+        && getAfter(
+          /databases/$(database)/documents/deliveries/$(resource.data.deliveryId)
+        ).data.orderDocId == orderId
+        && getAfter(
+          /databases/$(database)/documents/deliveries/$(resource.data.deliveryId)
+        ).data.driverUid == request.auth.uid
+        && getAfter(
+          /databases/$(database)/documents/deliveries/$(resource.data.deliveryId)
+        ).data.status
+          == (request.resource.data.status == 'Delivered'
+            ? 'Delivered'
+            : 'In Progress')
+        && changesOnly(['status', 'updatedAt', 'deliveredAt'])
+        && request.resource.data.status in ['In Progress', 'Delivered']
+        && isFilledText(request.resource.data.updatedAt, 40)
+        && ((request.resource.data.status == 'In Progress'
+            && resource.data.status in ['Pending', 'In Progress'])
+          || (request.resource.data.status == 'Delivered'
+            && resource.data.status == 'In Progress'
+            && isFilledText(request.resource.data.deliveredAt, 40)));
       allow delete: if isAdmin();
     }
 
@@ -299,20 +588,70 @@ service cloud.firestore {
         || (isDriver()
           && (resource.data.driverUid == request.auth.uid
             || resource.data.isDemo == true));
-      allow create, delete: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'orderId',
+          'orderDocId',
+          'customer',
+          'phone',
+          'address',
+          'city',
+          'scheduledTime',
+          'status',
+          'items',
+          'customerUid',
+          'driverUid',
+          'driverName',
+          'deliveryDate',
+          'itemsSummary',
+          'trackingNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.status == 'Ready'
+        && request.resource.data.orderDocId is string
+        && request.resource.data.customerUid is string
+        && request.resource.data.driverUid is string
+        && request.resource.data.items is list
+        && isFilledText(request.resource.data.orderId, 120)
+        && isFilledText(request.resource.data.customer, 200)
+        && isText(request.resource.data.phone, 40)
+        && isFilledText(request.resource.data.address, 300)
+        && isText(request.resource.data.city, 120)
+        && isFilledText(request.resource.data.scheduledTime, 40)
+        && isFilledText(request.resource.data.driverName, 120)
+        && isFilledText(request.resource.data.deliveryDate, 20)
+        && isFilledText(request.resource.data.itemsSummary, 1000)
+        && isFilledText(request.resource.data.trackingNote, 500)
+        && isFilledText(request.resource.data.createdAt, 40)
+        && isFilledText(request.resource.data.updatedAt, 40);
+      allow delete: if isAdmin();
       allow update: if isAdmin()
         || (isDriver()
           && (resource.data.driverUid == request.auth.uid
             || resource.data.isDemo == true)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status',
-            'updatedAt'
+            'updatedAt',
+            'startedAt',
+            'deliveredAt',
+            'trackingNote',
+            'proofPhoto',
+            'proofReceivedBy',
+            'proofNote'
           ])
-          && request.resource.data.status in [
-            'Ready',
-            'In Progress',
-            'Delivered'
-          ]);
+          && isFilledText(request.resource.data.updatedAt, 40)
+          && ((resource.data.status == 'Ready'
+              && request.resource.data.status == 'In Progress'
+              && isFilledText(request.resource.data.startedAt, 40)
+              && isText(request.resource.data.trackingNote, 500))
+            || (resource.data.status == 'In Progress'
+              && request.resource.data.status == 'Delivered'
+              && isFilledText(request.resource.data.deliveredAt, 40)
+              && isFilledText(request.resource.data.proofPhoto, 500000)
+              && isFilledText(request.resource.data.proofReceivedBy, 120)
+              && isText(request.resource.data.proofNote, 600)
+              && isText(request.resource.data.trackingNote, 500))));
     }
 
     match /salesQuotes/{quoteId} {
@@ -321,6 +660,7 @@ service cloud.firestore {
       allow create: if isSalesStaff()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.customerName is string
+        && optionalText(request.resource.data, 'customerEmail', 200)
         && request.resource.data.items is list
         && request.resource.data.subtotal is number
         && request.resource.data.discountPercent is number
@@ -328,6 +668,43 @@ service cloud.firestore {
         && request.resource.data.discountPercent <= 100
         && request.resource.data.total is number;
       allow update, delete: if isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'category',
+          'title',
+          'filename',
+          'headers',
+          'rows',
+          'recordCount',
+          'createdAt',
+          'createdBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'category',
+          'title',
+          'filename',
+          'headers',
+          'rows',
+          'recordCount',
+          'createdAt',
+          'createdBy'
+        ])
+        && request.resource.data.category
+          in ['inventory', 'orders', 'deliveries', 'quotes', 'losses', 'vendors']
+        && isFilledText(request.resource.data.title, 120)
+        && isFilledText(request.resource.data.filename, 120)
+        && request.resource.data.headers is list
+        && request.resource.data.rows is list
+        && wholeNumber(request.resource.data.recordCount, 0, 10000)
+        && request.resource.data.recordCount == request.resource.data.rows.size()
+        && isFilledText(request.resource.data.createdAt, 40)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
 
     // =========================================================================

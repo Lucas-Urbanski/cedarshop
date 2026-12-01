@@ -42,6 +42,8 @@ function readDetails(form: FormData) {
   const locationValue = String(form.get("location") ?? "");
   const bay = String(form.get("bay") ?? "").trim();
   const minimum = Number(form.get("minimum"));
+  const dryWeightText = String(form.get("dryWeightPerUnitLbs") ?? "").trim();
+  const moistureText = String(form.get("moisturePercent") ?? "").trim();
 
   if (
     !dimensions ||
@@ -54,7 +56,41 @@ function readDetails(form: FormData) {
     throw new Error("Enter valid dimensions, location, bay and minimum stock.");
   }
 
-  return { dimensions, location: locationValue, bay, minimum };
+  if (Boolean(dryWeightText) !== Boolean(moistureText)) {
+    throw new Error(
+      "Enter both oven-dry weight and moisture content to estimate weight.",
+    );
+  }
+
+  const dryWeightPerUnitLbs = dryWeightText
+    ? Number(dryWeightText)
+    : undefined;
+  const moisturePercent = moistureText ? Number(moistureText) : undefined;
+
+  if (
+    (dryWeightPerUnitLbs !== undefined &&
+      (!Number.isFinite(dryWeightPerUnitLbs) ||
+        dryWeightPerUnitLbs <= 0 ||
+        dryWeightPerUnitLbs > 100_000_000)) ||
+    (moisturePercent !== undefined &&
+      (!Number.isFinite(moisturePercent) ||
+        moisturePercent < 0 ||
+        moisturePercent > 100_000_000))
+  ) {
+    throw new Error(
+      "Use a positive oven-dry weight and a non-negative moisture percentage.",
+    );
+  }
+
+  return {
+    dimensions,
+    location: locationValue,
+    bay,
+    minimum,
+    ...(dryWeightPerUnitLbs !== undefined && moisturePercent !== undefined
+      ? { dryWeightPerUnitLbs, moisturePercent }
+      : {}),
+  };
 }
 
 function readPositiveQuantity(form: FormData) {
@@ -80,6 +116,8 @@ interface NewInventoryProduct {
   bay: string;
   quantity: number;
   minimum: number;
+  dryWeightPerUnitLbs?: number;
+  moisturePercent?: number;
 }
 
 interface InventoryDetails {
@@ -87,6 +125,8 @@ interface InventoryDetails {
   location: YardLocation;
   bay: string;
   minimum: number;
+  dryWeightPerUnitLbs?: number;
+  moisturePercent?: number;
 }
 
 function currentUserId() {
@@ -96,11 +136,31 @@ function currentUserId() {
 }
 
 function validateSku(value: string) {
-  const sku = value.trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(sku)) {
-    throw new Error("Use a SKU with letters, numbers, dots, underscores or hyphens.");
+  const sku = value.trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{3,40}$/.test(sku)) {
+    throw new Error(
+      "Use a SKU with 3-40 letters, numbers, underscores or hyphens.",
+    );
   }
   return sku;
+}
+
+function generateSku(value: string) {
+  const prefix =
+    value
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 8) || "WOOD";
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  const suffix = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  )
+    .join("")
+    .toUpperCase();
+
+  return `${prefix}-${suffix}`;
 }
 
 function validateQuantity(quantity: number) {
@@ -122,7 +182,17 @@ function validateInventoryDetails(details: InventoryDetails) {
     !locations.includes(details.location) ||
     !Number.isSafeInteger(details.minimum) ||
     details.minimum < 0 ||
-    details.minimum > maximumQuantity
+    details.minimum > maximumQuantity ||
+    (details.dryWeightPerUnitLbs !== undefined &&
+      (!Number.isFinite(details.dryWeightPerUnitLbs) ||
+        details.dryWeightPerUnitLbs <= 0 ||
+        details.dryWeightPerUnitLbs > 100_000_000)) ||
+    (details.moisturePercent !== undefined &&
+      (!Number.isFinite(details.moisturePercent) ||
+        details.moisturePercent < 0 ||
+        details.moisturePercent > 100_000_000)) ||
+    (details.dryWeightPerUnitLbs === undefined) !==
+      (details.moisturePercent === undefined)
   ) {
     throw new Error("Enter valid dimensions, location, bay and minimum stock.");
   }
@@ -152,6 +222,8 @@ async function createInventoryProduct(input: NewInventoryProduct) {
     location: input.location,
     bay,
     minimum: input.minimum,
+    dryWeightPerUnitLbs: input.dryWeightPerUnitLbs,
+    moisturePercent: input.moisturePercent,
   });
 
   if (!name || name.length > 120 || !Number.isFinite(price) || price < 0) {
@@ -177,6 +249,13 @@ async function createInventoryProduct(input: NewInventoryProduct) {
       bay,
       quantity: input.quantity,
       minimum: input.minimum,
+      ...(input.dryWeightPerUnitLbs !== undefined &&
+      input.moisturePercent !== undefined
+        ? {
+            dryWeightPerUnitLbs: input.dryWeightPerUnitLbs,
+            moisturePercent: input.moisturePercent,
+          }
+        : {}),
     };
     transaction.set(productRef, product);
     transaction.set(inventoryRef, inventory);
@@ -242,6 +321,13 @@ async function receiveInventory(
       bay: details.bay.trim(),
       quantity,
       minimum: details.minimum,
+      ...(details.dryWeightPerUnitLbs !== undefined &&
+      details.moisturePercent !== undefined
+        ? {
+            dryWeightPerUnitLbs: details.dryWeightPerUnitLbs,
+            moisturePercent: details.moisturePercent,
+          }
+        : {}),
     });
     addActivity(
       transaction,
@@ -264,6 +350,8 @@ export default function AddInventoryDialog({
   const [selectedSku, setSelectedSku] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newSku, setNewSku] = useState("");
 
   const activeSku = selectedSku || products[0]?.id || "";
   const selectedProduct = products.find((product) => product.id === activeSku);
@@ -387,20 +475,39 @@ export default function AddInventoryDialog({
           {mode === "new" ? (
             <>
               <div className="inventory-form-grid">
-                <label className="inventory-field">
-                  SKU
-                  <input
-                    name="sku"
-                    required
-                    maxLength={64}
-                    pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
-                    title="Use letters, numbers, dots, underscores or hyphens."
-                    autoComplete="off"
-                  />
-                </label>
+                <div className="inventory-field">
+                  <label htmlFor="new-inventory-sku">SKU</label>
+                  <div className="inventory-sku-row">
+                    <input
+                      id="new-inventory-sku"
+                      name="sku"
+                      value={newSku}
+                      onChange={(event) => setNewSku(event.target.value)}
+                      required
+                      maxLength={40}
+                      pattern="[A-Za-z0-9_-]{3,40}"
+                      title="Use 3-40 letters, numbers, underscores or hyphens."
+                      autoComplete="off"
+                    />
+                    <button
+                      className="inventory-secondary-button"
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setNewSku(generateSku(newName))}
+                    >
+                      Generate SKU
+                    </button>
+                  </div>
+                </div>
                 <label className="inventory-field">
                   Product name
-                  <input name="name" required maxLength={120} />
+                  <input
+                    name="name"
+                    value={newName}
+                    onChange={(event) => setNewName(event.target.value)}
+                    required
+                    maxLength={120}
+                  />
                 </label>
                 <label className="inventory-field">
                   Sale price (CAD)
@@ -549,6 +656,28 @@ function StockDetailsFields() {
           required
         />
       </label>
+      <label className="inventory-field">
+        Oven-dry weight per piece (lb)
+        <input
+          name="dryWeightPerUnitLbs"
+          type="number"
+          min="0.01"
+          step="0.01"
+        />
+      </label>
+      <label className="inventory-field">
+        Moisture content (%)
+        <input
+          name="moisturePercent"
+          type="number"
+          min="0"
+          step="0.1"
+        />
+      </label>
+      <p className="inventory-form-hint">
+        Enter both values to estimate current weight. Moisture is measured
+        against oven-dry weight.
+      </p>
     </div>
   );
 }

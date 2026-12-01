@@ -19,6 +19,7 @@ export default function RouteGuard({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
@@ -31,6 +32,7 @@ export default function RouteGuard({
         const isLatestCheck = () => isCurrent && currentCheck === authCheck;
 
         setIsAuthorized(false);
+        setPendingApproval(false);
         setError(null);
 
         if (!firebaseUser) {
@@ -44,10 +46,15 @@ export default function RouteGuard({
         }
 
         try {
-          const { role } = await loadSignedInAccount(firebaseUser);
+          const { role, profile } = await loadSignedInAccount(firebaseUser);
 
           if (allowedRoles && !allowedRoles.includes(role)) {
             if (isLatestCheck()) router.replace(getRoleHome(role));
+            return;
+          }
+
+          if (profile.authorized === false) {
+            if (isLatestCheck()) setPendingApproval(true);
             return;
           }
 
@@ -78,6 +85,19 @@ export default function RouteGuard({
       <main className="loadingState" role="alert">
         <p>{error}</p>
         <Link href="/">Return to home</Link>
+      </main>
+    );
+  }
+
+  if (pendingApproval) {
+    return (
+      <main className="loadingState" aria-labelledby="approval-title">
+        <h1 id="approval-title">Account approval pending</h1>
+        <p>
+          Your email is verified, but a Cedar Shop administrator must authorize
+          your account before you can use this workspace.
+        </p>
+        <Link href="/">Return to the storefront</Link>
       </main>
     );
   }

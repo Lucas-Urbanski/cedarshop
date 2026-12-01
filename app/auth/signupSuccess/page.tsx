@@ -17,6 +17,10 @@ export default function Page() {
             Account created
           </div>
           <p className="authMuted authCenteredText">
+            Verify your email, then wait for a Cedar Shop administrator to
+            authorize your account before using the customer portal.
+          </p>
+          <p className="authMuted authCenteredText">
             Didn&apos;t receive it? Try signing in to send another verification
             email.
           </p>
