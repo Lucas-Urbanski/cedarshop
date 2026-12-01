@@ -70,6 +70,9 @@ export default function YardOverview() {
           <Smartphone size={18} />
           Open mobile workspace
         </Link>
+        <Link className="yard-button secondary" href="/yard/hardware">
+        Scale and printer
+        </Link>
       </YardHeading>
 
       <section className="yard-welcome">
