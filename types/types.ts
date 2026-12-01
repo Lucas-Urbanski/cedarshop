@@ -315,21 +315,6 @@ export interface YardStock {
   moisturePercent?: number;
 }
 
-export interface YardWorkOrder {
-  id: string;
-  title: string;
-  stockId: string;
-  quantity: number;
-  cutLength: number;
-  dropCut: number;
-  due: string;
-  priority: "Normal" | "High";
-  status: "Queued" | "In progress" | "Completed";
-  notes: string;
-  createdBy?: string;
-  updatedAt?: string;
-}
-
 export interface YardLoss {
   id: string;
   stockId: string;
@@ -345,7 +330,6 @@ export interface YardLoss {
 export interface YardData {
   version: 1;
   inventory: YardStock[];
-  orders: YardWorkOrder[];
   losses: YardLoss[];
   activity: {
     id: string;
@@ -401,11 +385,6 @@ export interface DeliveryRecord extends DriverDelivery {
   itemsSummary: string;
   trackingNote: string;
   isDemo?: boolean;
-}
-
-export interface YardWorkOrderRecord extends YardWorkOrder {
-  createdBy: string;
-  updatedAt: string;
 }
 
 export interface YardLossRecord extends YardLoss {

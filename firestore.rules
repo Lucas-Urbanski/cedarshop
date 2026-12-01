@@ -195,52 +195,6 @@ service cloud.firestore {
         && (!data.keys().hasAny(['active']) || data.active is bool);
     }
 
-    function workOrderIsValid() {
-      let data = request.resource.data;
-
-      return data.keys().hasAll([
-          'title',
-          'stockId',
-          'quantity',
-          'cutLength',
-          'dropCut',
-          'due',
-          'priority',
-          'status',
-          'notes',
-          'createdBy',
-          'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'title',
-          'stockId',
-          'quantity',
-          'cutLength',
-          'dropCut',
-          'due',
-          'priority',
-          'status',
-          'notes',
-          'createdBy',
-          'updatedAt'
-        ])
-        && isFilledText(data.title, 120)
-        && isValidSku(data.stockId)
-        && wholeNumber(data.quantity, 1, 1000000)
-        && data.cutLength is number
-        && data.cutLength >= 0
-        && data.cutLength <= 1000000
-        && data.dropCut is number
-        && data.dropCut >= 0
-        && data.dropCut <= 1000000
-        && isFilledText(data.due, 40)
-        && data.priority in ['Normal', 'High']
-        && data.status in ['Queued', 'In progress', 'Completed']
-        && isText(data.notes, 600)
-        && isFilledText(data.createdBy, 128)
-        && isFilledText(data.updatedAt, 40);
-    }
-
     function lossReportIsValid() {
       let data = request.resource.data;
 
@@ -424,17 +378,6 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && isMoney(request.resource.data.cost)
         && request.resource.data.keys().hasOnly(['cost']);
-      allow delete: if isAdmin();
-    }
-
-    match /yardWorkOrders/{workOrderId} {
-      allow get, list: if isYardStaff();
-      allow create: if isYardStaff()
-        && workOrderIsValid()
-        && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isYardStaff()
-        && workOrderIsValid()
-        && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if isAdmin();
     }
 

@@ -15,7 +15,6 @@ const yardRoles = ["FloorStaff", "Administrator"] as const;
 
 const navigation: readonly WorkspaceNavigationItem[] = [
   { href: "/yard", label: "Inventory", icon: "inventory" },
-  { href: "/yard/workOrders", label: "Work orders", icon: "orders" },
   { href: "/yard/losses", label: "Loss reports", icon: "alert" },
 ];
 

@@ -25,14 +25,12 @@ import type {
   InventoryRecord,
   YardActivityRecord,
   YardLossRecord,
-  YardWorkOrderRecord,
 } from "@/types/types";
 import { auth, db } from "@/utils/firebase";
 
 const emptyYardData: YardData = {
   version: 1,
   inventory: [],
-  orders: [],
   losses: [],
   activity: [],
 };
@@ -69,7 +67,7 @@ export function YardProvider({ children }: ChildrenProps) {
     let active = true;
     const markLoaded = (name: string) => {
       loadedCollections.current.add(name);
-      if (active && loadedCollections.current.size === 4) setReady(true);
+      if (active && loadedCollections.current.size === 3) setReady(true);
     };
     const handleError = (name: string, error: Error) => {
       console.error(`Could not load yard ${name}.`, error);
@@ -96,21 +94,6 @@ export function YardProvider({ children }: ChildrenProps) {
           markLoaded("inventory");
         },
         (error) => handleError("inventory", error),
-      ),
-      onSnapshot(
-        collection(db, "yardWorkOrders"),
-        (snapshot) => {
-          if (!active) return;
-          const orders = snapshot.docs.map(
-            (entry) =>
-              ({ ...entry.data(), id: entry.id }) as YardWorkOrderRecord,
-          );
-          const next = { ...dataRef.current, orders };
-          dataRef.current = next;
-          setData(next);
-          markLoaded("work orders");
-        },
-        (error) => handleError("work orders", error),
       ),
       onSnapshot(
         collection(db, "yardLossReports"),
@@ -188,21 +171,6 @@ export function YardProvider({ children }: ChildrenProps) {
           batch.set(doc(db, "inventory", item.id), withoutId(item), {
             merge: true,
           });
-        });
-        changedRecords(previous.orders, next.orders).forEach((item) => {
-          batch.set(
-            doc(db, "yardWorkOrders", item.id),
-            {
-              ...withoutId(item),
-              createdBy:
-                previous.orders.find((order) => order.id === item.id)?.createdBy ??
-                user.uid,
-              updatedAt: new Date().toISOString(),
-            },
-            {
-            merge: true,
-            },
-          );
         });
         changedRecords(previous.losses, next.losses).forEach((item) => {
           batch.set(

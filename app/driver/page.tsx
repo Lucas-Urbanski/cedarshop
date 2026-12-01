@@ -1,23 +1,52 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Package, Route, Search, Truck } from "lucide-react";
-import DeliveryStopCard from "@/components/driver/DeliveryStopCard";
-import DeliveryProofDialog from "@/components/driver/DeliveryProofDialog";
-import DeliveryProofViewer from "@/components/driver/DeliveryProofViewer";
-import DriverInstallCard from "@/components/driver/DriverInstallCard";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import {
+  Camera,
+  Check,
+  CheckCircle2,
+  Clock3,
+  Download,
+  Image as ImageIcon,
+  MapPin,
+  Package,
+  Phone,
+  RotateCcw,
+  Route,
+  Search,
+  Smartphone,
+  Truck,
+  X,
+} from "lucide-react";
 import { doc, runTransaction, where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import useAuthDisplayName from "@/hooks/useAuthDisplayName";
-import type { DeliveryRecord } from "@/types/types";
 import type {
+  DeliveryProofDialogProps,
   DeliveryProofInput,
+  DeliveryProofViewerProps,
+  DeliveryRecord,
+  DeliveryStopCardProps,
   DriverDelivery,
   DriverStatusFilter,
   DriverStopStatus,
+  InstallPrompt,
 } from "@/types/types";
 import { auth, db } from "@/utils/firebase";
+import {
+  compressProofPhoto,
+  formatDeliveryTime,
+} from "@/utils/deliveryProof";
 
 function describeUpdateError(error: unknown, fallback: string) {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -32,6 +61,468 @@ const statusOptions: DriverStatusFilter[] = [
   "In Progress",
   "Delivered",
 ];
+
+function DeliveryStopCard({
+  delivery,
+  onStartDelivery,
+  onCompleteDelivery,
+  onViewProof,
+  disabled = false,
+}: DeliveryStopCardProps) {
+  const itemCount = delivery.items.reduce((total, item) => total + item.quantity, 0);
+
+  return (
+    <article
+      className={`driver-stop-card${delivery.status === "Delivered" ? " is-delivered" : ""}`}
+      aria-labelledby={`stop-${delivery.id}`}
+    >
+      <div className="driver-stop-head">
+        <div>
+          <p className="driver-stop-kicker">ORDER {delivery.orderId}</p>
+          <h3 id={`stop-${delivery.id}`}>{delivery.customer}</h3>
+        </div>
+        <span className={`driver-status status-${delivery.status.toLowerCase().replace(" ", "-")}`}>
+          {delivery.status}
+        </span>
+      </div>
+
+      <div className="driver-stop-time">
+        <Clock3 size={16} aria-hidden="true" />
+        <span>{delivery.scheduledTime}</span>
+        <span className="driver-stop-separator">·</span>
+        <span>Stop {delivery.id}</span>
+      </div>
+
+      <div className="driver-stop-address">
+        <span className="driver-detail-icon"><MapPin size={18} aria-hidden="true" /></span>
+        <div>
+          <strong>{delivery.address}</strong>
+          <span>{delivery.city}</span>
+        </div>
+        <a
+          className="driver-map-link"
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${delivery.address}, ${delivery.city}`)}`}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Open map to ${delivery.address}, ${delivery.city}`}
+        >
+          Directions
+        </a>
+      </div>
+
+      <div className="driver-items">
+        <div className="driver-items-heading">
+          <span><Package size={16} aria-hidden="true" /> Load details</span>
+          <strong>{itemCount} pieces</strong>
+        </div>
+        <ul>
+          {delivery.items.map((item) => (
+            <li key={`${item.name}-${item.unit}`}>
+              <span>{item.name}</span>
+              <strong>{item.quantity} {item.unit}</strong>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {delivery.instructions && (
+        <p className="driver-instructions">
+          <strong>Delivery note</strong>
+          {delivery.instructions}
+        </p>
+      )}
+
+      <div className="driver-stop-actions">
+        <a
+          className="driver-call-link"
+          href={`tel:${delivery.phone}`}
+          aria-label={`Call ${delivery.customer}`}
+        >
+          <Phone size={16} aria-hidden="true" /> Call customer
+        </a>
+        {delivery.status === "Ready" && (
+          <button
+            type="button"
+            className="driver-complete-button"
+            onClick={() => onStartDelivery(delivery)}
+            disabled={disabled}
+          >
+            <Truck size={17} aria-hidden="true" />
+            {disabled ? "Updating…" : "Start delivery"}
+          </button>
+        )}
+        {delivery.status === "In Progress" && (
+          <button
+            type="button"
+            className="driver-complete-button"
+            onClick={() => onCompleteDelivery(delivery)}
+            disabled={disabled}
+          >
+            <Camera size={17} aria-hidden="true" />
+            Mark delivered
+          </button>
+        )}
+        {delivery.status === "Delivered" && (
+          <button
+            type="button"
+            className="driver-secondary-button"
+            onClick={() => onViewProof(delivery)}
+          >
+            {delivery.proofPhoto ? (
+              <ImageIcon size={16} aria-hidden="true" />
+            ) : (
+              <Check size={16} aria-hidden="true" />
+            )}
+            View proof
+          </button>
+        )}
+      </div>
+
+      {(delivery.startedAt || delivery.deliveredAt) && (
+        <p className="driver-stop-timeline">
+          {delivery.startedAt && (
+            <span>Started {formatDeliveryTime(delivery.startedAt)}</span>
+          )}
+          {delivery.deliveredAt && (
+            <span>
+              Delivered {formatDeliveryTime(delivery.deliveredAt)}
+              {delivery.proofReceivedBy && ` · ${delivery.proofReceivedBy}`}
+            </span>
+          )}
+        </p>
+      )}
+    </article>
+  );
+}
+
+
+function DeliveryProofDialog({
+  delivery,
+  saving,
+  error,
+  onCancel,
+  onSubmit,
+}: DeliveryProofDialogProps) {
+  const titleId = useId();
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState("");
+  const [processing, setProcessing] = useState(false);
+  const [receivedBy, setReceivedBy] = useState("");
+  const [note, setNote] = useState("");
+  const [localError, setLocalError] = useState("");
+
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !saving) onCancel();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onCancel, saving]);
+
+  async function selectPhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setLocalError("");
+    setProcessing(true);
+    try {
+      setPhoto(await compressProofPhoto(file));
+    } catch (caughtError) {
+      console.error("Could not process delivery proof photo.", caughtError);
+      setLocalError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The photo could not be processed. Please try again.",
+      );
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = receivedBy.trim();
+
+    if (!photo) {
+      setLocalError("Take a photo of the delivered load first.");
+      return;
+    }
+    if (!name) {
+      setLocalError("Enter the name of the person who received the delivery.");
+      return;
+    }
+
+    setLocalError("");
+    onSubmit({ photo, receivedBy: name, note: note.trim() });
+  }
+
+  const message = localError || error;
+
+  return (
+    <div className="driver-dialog-backdrop">
+      <form
+        className="driver-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onSubmit={submit}
+      >
+        <div className="driver-dialog-head">
+          <div>
+            <p className="driver-stop-kicker">ORDER {delivery.orderId}</p>
+            <h2 id={titleId}>Proof of delivery</h2>
+            <p>{delivery.customer}</p>
+          </div>
+          <button
+            type="button"
+            className="driver-dialog-close"
+            onClick={onCancel}
+            disabled={saving}
+            aria-label="Close proof of delivery"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <input
+          ref={cameraInput}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={selectPhoto}
+          hidden
+        />
+
+        {photo ? (
+          <figure className="driver-proof-preview">
+            {/* eslint-disable-next-line @next/next/no-img-element -- local data URL preview */}
+            <img src={photo} alt="Captured delivery proof" />
+            <button
+              type="button"
+              className="driver-secondary-button"
+              onClick={() => cameraInput.current?.click()}
+              disabled={processing || saving}
+            >
+              <RotateCcw size={16} aria-hidden="true" /> Retake photo
+            </button>
+          </figure>
+        ) : (
+          <button
+            type="button"
+            className="driver-proof-capture"
+            onClick={() => cameraInput.current?.click()}
+            disabled={processing || saving}
+          >
+            <Camera size={30} aria-hidden="true" />
+            <strong>{processing ? "Processing photo…" : "Take photo"}</strong>
+            <span>Show the load at the drop-off spot</span>
+          </button>
+        )}
+
+        <label className="driver-field">
+          <span>Received by</span>
+          <input
+            type="text"
+            value={receivedBy}
+            onChange={(event) => setReceivedBy(event.target.value)}
+            placeholder="Name of the person on site"
+            maxLength={120}
+            autoComplete="off"
+            required
+          />
+        </label>
+
+        <label className="driver-field">
+          <span>Note (optional)</span>
+          <textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="e.g. Left beside the garage, customer not home"
+            maxLength={500}
+            rows={3}
+          />
+        </label>
+
+        {message && (
+          <p className="driver-form-error" role="alert">
+            {message}
+          </p>
+        )}
+
+        <div className="driver-dialog-actions">
+          <button
+            type="button"
+            className="driver-secondary-button"
+            onClick={onCancel}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="driver-complete-button"
+            disabled={saving || processing}
+          >
+            <Check size={17} aria-hidden="true" />
+            {saving ? "Saving…" : "Confirm delivered"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+
+function DeliveryProofViewer({
+  delivery,
+  onClose,
+}: DeliveryProofViewerProps) {
+  const titleId = useId();
+
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  return (
+    <div className="driver-dialog-backdrop" onClick={onClose}>
+      <div
+        className="driver-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="driver-dialog-head">
+          <div>
+            <p className="driver-stop-kicker">ORDER {delivery.orderId}</p>
+            <h2 id={titleId}>Delivery proof</h2>
+            <p>{delivery.customer}</p>
+          </div>
+          <button
+            type="button"
+            className="driver-dialog-close"
+            onClick={onClose}
+            aria-label="Close delivery proof"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {delivery.proofPhoto ? (
+          <figure className="driver-proof-preview">
+            {/* eslint-disable-next-line @next/next/no-img-element -- stored data URL */}
+            <img src={delivery.proofPhoto} alt={`Delivery proof for order ${delivery.orderId}`} />
+          </figure>
+        ) : (
+          <p className="driver-instructions">No photo was recorded for this stop.</p>
+        )}
+
+        <dl className="driver-proof-details">
+          <div>
+            <dt>Received by</dt>
+            <dd>{delivery.proofReceivedBy || "Not recorded"}</dd>
+          </div>
+          <div>
+            <dt>Delivered</dt>
+            <dd>{formatDeliveryTime(delivery.deliveredAt) || "Not recorded"}</dd>
+          </div>
+          {delivery.proofNote && (
+            <div>
+              <dt>Note</dt>
+              <dd>{delivery.proofNote}</dd>
+            </div>
+          )}
+        </dl>
+
+        <div className="driver-dialog-actions">
+          <button type="button" className="driver-secondary-button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function DriverInstallCard() {
+  const [install, setInstall] = useState<InstallPrompt | null>(null);
+  const [installed, setInstalled] = useState(false);
+  const [help, setHelp] = useState(false);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      setInstalled(window.matchMedia("(display-mode: standalone)").matches);
+    });
+
+    const capturePrompt = (event: Event) => {
+      event.preventDefault();
+      setInstall(event as InstallPrompt);
+    };
+    const installationFinished = () => {
+      setInstalled(true);
+      setInstall(null);
+    };
+
+    window.addEventListener("beforeinstallprompt", capturePrompt);
+    window.addEventListener("appinstalled", installationFinished);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("beforeinstallprompt", capturePrompt);
+      window.removeEventListener("appinstalled", installationFinished);
+    };
+  }, []);
+
+  async function installApp() {
+    if (!install) {
+      setHelp((current) => !current);
+      return;
+    }
+    try {
+      await install.prompt();
+      await install.userChoice;
+    } catch (error) {
+      console.error("Could not start driver app installation.", error);
+      setHelp(true);
+    } finally {
+      setInstall(null);
+    }
+  }
+
+  if (installed) return null;
+
+  return (
+    <section className="driver-install-card" aria-labelledby="driver-install-title">
+      <span className="driver-metric-icon" aria-hidden="true">
+        <Smartphone size={20} />
+      </span>
+      <div>
+        <p className="driver-eyebrow">CEDAR DRIVER APP</p>
+        <h2 id="driver-install-title">Add the route to your home screen</h2>
+        <p>
+          Open your stops in one tap, full screen, with the camera ready for
+          delivery photos.
+        </p>
+        {help && (
+          <p className="driver-install-help">
+            iPhone: open this page in Safari, tap Share, then Add to Home
+            Screen. Android: open Chrome&apos;s menu and choose Install app.
+            Installing needs HTTPS or localhost.
+          </p>
+        )}
+      </div>
+      <button type="button" className="driver-complete-button" onClick={installApp}>
+        {install ? <Download size={17} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}
+        {install ? "Install app" : "How to install"}
+      </button>
+    </section>
+  );
+}
 
 export default function DriverDashboardPage() {
   const [search, setSearch] = useState("");

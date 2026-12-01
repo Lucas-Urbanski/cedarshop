@@ -1,14 +1,27 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import type { Order, OrderStatus } from "@/types/types";
 import { doc, runTransaction, where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { CustomerOrderRecord } from "@/types/types";
 import { auth, db } from "@/utils/firebase";
-import { formatCalendarDate } from "@/utils/dates";
+
+// Firestore stores order dates as calendar dates ("2026-11-19"). `new Date()`
+// reads a date-only string as UTC midnight, which shows the previous day west
+// of UTC, so calendar dates are parsed at local noon instead.
+function parseCalendarDate(value: string): Date {
+  return new Date(value.includes("T") ? value : `${value}T12:00:00`);
+}
+
+function formatCalendarDate(value: string): string {
+  if (!value) return "";
+
+  const date = parseCalendarDate(value);
+
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-CA");
+}
 
 function getStatusStyle(status: OrderStatus) {
   switch (status) {

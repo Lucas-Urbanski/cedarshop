@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type ChangeEvent } from "react";
 
-import { Camera, Plus, TriangleAlert, Clock3 } from "lucide-react";
+import { Camera, Plus, TriangleAlert } from "lucide-react";
 
 import { useYard } from "@/components/yard/YardProvider";
 import {
@@ -13,7 +13,6 @@ import {
   shortDate,
 } from "@/components/yard/YardUI";
 
-import { newYardId } from "@/utils/yardData";
 import { auth } from "@/utils/firebase";
 import type { YardLoss } from "@/types/types";
 
@@ -50,6 +49,16 @@ async function compressPhoto(file: File): Promise<string> {
   } finally {
     image.close();
   }
+}
+
+function newYardId(prefix: string) {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+
+  return `${prefix}-${Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  )
+    .join("")
+    .toUpperCase()}`;
 }
 
 export default function LossesPage() {
