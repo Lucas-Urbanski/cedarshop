@@ -26,15 +26,15 @@ function formatCalendarDate(value: string): string {
 function getStatusStyle(status: OrderStatus) {
   switch (status) {
     case "Delivered":
-      return "bg-green-100 text-green-800";
+      return "bg-[var(--success-surface)] text-[var(--success)]";
     case "In Progress":
-      return "bg-blue-100 text-blue-800";
+      return "bg-[var(--info-surface)] text-[var(--info)]";
     case "Pending":
-      return "bg-yellow-100 text-yellow-800";
+      return "bg-[var(--warning-surface)] text-[var(--warning)]";
     case "Cancelled":
-      return "bg-red-100 text-red-800";
+      return "bg-[var(--danger-surface)] text-[var(--danger)]";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-[var(--surface-raised)] text-[var(--text-primary)]";
   }
 }
 
@@ -167,18 +167,18 @@ export default function OrdersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[var(--surface-muted)] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">My Orders</h1>
+            <h1 className="text-3xl font-bold text-[var(--text-primary)]">My Orders</h1>
           </div>
         </div>
 
         {message && (
           <div
             role="status"
-            className="mb-5 flex items-start justify-between gap-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800"
+            className="mb-5 flex items-start justify-between gap-4 rounded-lg border border-green-200 bg-[var(--success-surface)] px-4 py-3 text-sm text-[var(--success)]"
           >
             <p>{message}</p>
             <button
@@ -192,48 +192,48 @@ export default function OrdersPage() {
           </div>
         )}
         {loadError && (
-          <p role="alert" className="mb-5 text-sm text-red-700">
+          <p role="alert" className="mb-5 text-sm text-[var(--danger)]">
             {loadError}
           </p>
         )}
 
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
-            <p className="text-sm text-gray-500">Total Orders</p>
-            <p className="mt-2 text-2xl font-bold text-gray-900">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">Total Orders</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--text-primary)]">
               {orders.length}
             </p>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
-            <p className="text-sm text-gray-500">In Progress</p>
-            <p className="mt-2 text-2xl font-bold text-blue-700">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">In Progress</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--info)]">
               {orders.filter((order) => order.status === "In Progress").length}
             </p>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
-            <p className="text-sm text-gray-500">Delivered</p>
-            <p className="mt-2 text-2xl font-bold text-green-700">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">Delivered</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--success)]">
               {orders.filter((order) => order.status === "Delivered").length}
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
           <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <input
               type="text"
               placeholder="Search by order ID or product..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 placeholder:text-gray-500 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100 sm:max-w-sm"
+              className="w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100 sm:max-w-sm"
             />
 
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
+              className="rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
             >
               <option value="All">All statuses</option>
               <option value="Pending">Pending</option>
@@ -245,7 +245,7 @@ export default function OrdersPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
+              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Order ID</th>
                   <th className="px-4 py-3 font-semibold">Date</th>
@@ -259,18 +259,18 @@ export default function OrdersPage() {
 
               <tbody className="divide-y divide-gray-100">
                 {filteredOrders.map((order) => (
-                  <tr key={order.id} className="hover:bg-gray-50">
-                    <td className="whitespace-nowrap px-4 py-4 font-medium text-green-800">
+                  <tr key={order.id} className="hover:bg-[var(--surface-muted)]">
+                    <td className="whitespace-nowrap px-4 py-4 font-medium text-[var(--success)]">
                       {displayOrderId(order.id)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-gray-600">
+                    <td className="whitespace-nowrap px-4 py-4 text-[var(--text-secondary)]">
                       {formatCalendarDate(order.date)}
                     </td>
-                    <td className="px-4 py-4 text-gray-800">{order.items}</td>
-                    <td className="whitespace-nowrap px-4 py-4 text-gray-600">
+                    <td className="px-4 py-4 text-[var(--text-primary)]">{order.items}</td>
+                    <td className="whitespace-nowrap px-4 py-4 text-[var(--text-secondary)]">
                       {order.quantity} {order.unit}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 font-medium text-gray-900">
+                    <td className="whitespace-nowrap px-4 py-4 font-medium text-[var(--text-primary)]">
                       {order.total > 0
                         ? order.total.toLocaleString("en-CA", {
                             style: "currency",
@@ -290,7 +290,7 @@ export default function OrdersPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedOrder(order)}
-                          className="font-medium text-blue-700 hover:underline"
+                          className="font-medium text-[var(--info)] hover:underline"
                         >
                           View
                         </button>
@@ -300,7 +300,7 @@ export default function OrdersPage() {
                             <button
                               type="button"
                               onClick={() => setEditingOrder({ ...order })}
-                              className="font-medium text-green-700 hover:underline"
+                              className="font-medium text-[var(--success)] hover:underline"
                             >
                               Edit
                             </button>
@@ -308,7 +308,7 @@ export default function OrdersPage() {
                             <button
                               type="button"
                               onClick={() => cancelOrder(order)}
-                              className="font-medium text-red-700 hover:underline"
+                              className="font-medium text-[var(--danger)] hover:underline"
                             >
                               Cancel
                             </button>
@@ -323,7 +323,7 @@ export default function OrdersPage() {
                   <tr>
                     <td
                       colSpan={7}
-                      className="px-4 py-6 text-center text-gray-500"
+                      className="px-4 py-6 text-center text-[var(--text-muted)]"
                     >
                       Loading your orders…
                     </td>
@@ -333,7 +333,7 @@ export default function OrdersPage() {
                   <tr>
                     <td
                       colSpan={7}
-                      className="px-4 py-10 text-center text-gray-500"
+                      className="px-4 py-10 text-center text-[var(--text-muted)]"
                     >
                       No orders match your search.
                     </td>
@@ -343,7 +343,7 @@ export default function OrdersPage() {
             </table>
           </div>
 
-          <p className="mt-4 text-sm text-gray-500">
+          <p className="mt-4 text-sm text-[var(--text-muted)]">
             Showing {filteredOrders.length} of {orders.length} orders
           </p>
         </div>
@@ -355,26 +355,26 @@ export default function OrdersPage() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="view-order-title"
-              className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
+              className="w-full max-w-lg rounded-xl bg-[var(--surface)] p-6 shadow-xl"
             >
               <div className="mb-5 flex items-center justify-between">
                 <h2
                   id="view-order-title"
-                  className="text-xl font-bold text-gray-900"
+                  className="text-xl font-bold text-[var(--text-primary)]"
                 >
                   Order Details
                 </h2>
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="text-xl text-gray-500 hover:text-gray-900"
+                  className="text-xl text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   aria-label="Close order details"
                 >
                   ✕
                 </button>
               </div>
 
-              <div className="space-y-4 text-sm text-gray-600">
+              <div className="space-y-4 text-sm text-[var(--text-secondary)]">
                 <p>
                   <strong>Order ID:</strong> {displayOrderId(selectedOrder.id)}
                 </p>
@@ -418,7 +418,7 @@ export default function OrdersPage() {
                     <button
                       type="button"
                       onClick={() => cancelOrder(selectedOrder)}
-                      className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                      className="rounded-lg bg-[var(--danger-strong)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--danger-strong)]"
                     >
                       Cancel Order
                     </button>
@@ -428,7 +428,7 @@ export default function OrdersPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
                 >
                   Close
                 </button>
@@ -445,16 +445,16 @@ export default function OrdersPage() {
                 event.preventDefault();
                 saveOrder();
               }}
-              className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
+              className="w-full max-w-lg rounded-xl bg-[var(--surface)] p-6 shadow-xl"
             >
               <div className="mb-5 flex items-center justify-between">
-                <h2 className="text-xl font-bold text-gray-900">
+                <h2 className="text-xl font-bold text-[var(--text-primary)]">
                   Edit Order {displayOrderId(editingOrder.id)}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setEditingOrder(null)}
-                  className="text-xl text-gray-500 hover:text-gray-900"
+                  className="text-xl text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   aria-label="Close edit form"
                 >
                   ✕
@@ -465,7 +465,7 @@ export default function OrdersPage() {
                 <div>
                   <label
                     htmlFor="order-product"
-                    className="mb-1 block text-sm font-medium text-gray-700"
+                    className="mb-1 block text-sm font-medium text-[var(--text-secondary)]"
                   >
                     Product
                   </label>
@@ -480,14 +480,14 @@ export default function OrdersPage() {
                         items: event.target.value,
                       })
                     }
-                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-100"
+                    className="w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-100"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="order-quantity"
-                    className="mb-1 block text-sm font-medium text-gray-700"
+                    className="mb-1 block text-sm font-medium text-[var(--text-secondary)]"
                   >
                     Quantity ({editingOrder.unit})
                   </label>
@@ -503,7 +503,7 @@ export default function OrdersPage() {
                         quantity: Number(event.target.value),
                       })
                     }
-                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-100"
+                    className="w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-green-700 focus:outline-none focus:ring-2 focus:ring-green-100"
                   />
                 </div>
               </div>
@@ -513,7 +513,7 @@ export default function OrdersPage() {
                   type="button"
                   onClick={() => setEditingOrder(null)}
                   disabled={saving}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
                 >
                   Discard
                 </button>

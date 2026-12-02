@@ -223,17 +223,17 @@ export default function AdminDashboard() {
       </header>
 
       {actionError && (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--danger)]">
           {actionError}
         </p>
       )}
       {actionMessage && (
-        <p role="status" className="text-sm text-green-600">
+        <p role="status" className="text-sm text-[var(--success)]">
           {actionMessage}
         </p>
       )}
       {(productsError || costsError || lossesError || inventoryError) && (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--danger)]">
           {productsError || costsError || lossesError || inventoryError}
         </p>
       )}
@@ -283,7 +283,7 @@ export default function AdminDashboard() {
             <h2 className="text-xl font-bold">Inventory Management</h2>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-sm font-semibold text-amber-500">
+            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-sm font-semibold text-[var(--warning)]">
               {lowStockCount} low-stock product(s)
             </span>
             <button
@@ -355,7 +355,7 @@ export default function AdminDashboard() {
                           product.quantity <
                           (inventoryBySku.get(product.id)?.minimum ??
                             Number.POSITIVE_INFINITY)
-                            ? "font-semibold text-amber-500"
+                            ? "font-semibold text-[var(--warning)]"
                             : "font-semibold text-[var(--accent)]"
                         }
                       >
@@ -444,8 +444,8 @@ export default function AdminDashboard() {
                     report.status === "Approved"
                       ? "text-sm font-semibold text-[var(--accent)]"
                       : report.status === "Rejected"
-                        ? "text-sm font-semibold text-red-500"
-                        : "text-sm font-semibold text-amber-500"
+                        ? "text-sm font-semibold text-[var(--danger)]"
+                        : "text-sm font-semibold text-[var(--warning)]"
                   }
                 >
                   {report.status}
@@ -465,7 +465,7 @@ export default function AdminDashboard() {
                       type="button"
                       onClick={() => updateReport(report.id, "Rejected")}
                       disabled={saving}
-                      className="rounded-lg bg-red-800 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                      className="rounded-lg bg-[var(--danger-strong)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--danger-strong)] disabled:opacity-50"
                     >
                       Reject
                     </button>

@@ -262,7 +262,7 @@ export default function SalesOrdersPage() {
                 <dd>{money(total)}</dd>
               </div>
             </dl>
-            {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
+            {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
             <div className="flex justify-end gap-3">
               <button
                 type="button"

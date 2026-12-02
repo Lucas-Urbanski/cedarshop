@@ -15,7 +15,6 @@ import {
   Check,
   CheckCircle2,
   Clock3,
-  Download,
   Image as ImageIcon,
   MapPin,
   Package,
@@ -23,7 +22,6 @@ import {
   RotateCcw,
   Route,
   Search,
-  Smartphone,
   Truck,
   X,
 } from "lucide-react";
@@ -40,7 +38,6 @@ import type {
   DriverDelivery,
   DriverStatusFilter,
   DriverStopStatus,
-  InstallPrompt,
 } from "@/types/types";
 import { auth, db } from "@/utils/firebase";
 import {

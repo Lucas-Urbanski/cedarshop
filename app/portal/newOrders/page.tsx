@@ -139,13 +139,13 @@ export default function NewOrderPage() {
   }
 
   const inputClass =
-    "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100";
+    "mt-1 w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100";
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[var(--surface-muted)] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl">
         <div className="mb-6">
-          <h1 className="mt-4 text-3xl font-bold text-gray-900">
+          <h1 className="mt-4 text-3xl font-bold text-[var(--text-primary)]">
             {requestType === "Quote" ? "Request a Quote" : "New Order Request"}
           </h1>
         </div>
@@ -163,8 +163,8 @@ export default function NewOrderPage() {
               message.includes("could not") ||
               message.startsWith("Sign in") ||
               message.startsWith("We couldn't")
-                ? "border-red-200 bg-red-50 text-red-800"
-                : "border-green-200 bg-green-50 text-green-800"
+                ? "border-[var(--danger)] bg-[var(--danger-surface)] text-[var(--danger)]"
+                : "border-green-200 bg-[var(--success-surface)] text-[var(--success)]"
             }`}
           >
             {message}
@@ -173,10 +173,10 @@ export default function NewOrderPage() {
 
         <form
           onSubmit={handleSubmit}
-          className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+          className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-sm"
         >
-          <div className="border-b border-gray-200 px-6 py-5">
-            <h2 className="text-lg font-semibold text-gray-900">
+          <div className="border-b border-[var(--border)] px-6 py-5">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               Lumber Requirements
             </h2>
           </div>
@@ -185,7 +185,7 @@ export default function NewOrderPage() {
             <div>
               <label
                 htmlFor="productType"
-                className="text-sm font-medium text-gray-700"
+                className="text-sm font-medium text-[var(--text-secondary)]"
               >
                 Lumber Type
               </label>
@@ -206,12 +206,12 @@ export default function NewOrderPage() {
                 <option value="Other">Other / Special Request</option>
               </select>
               {productsLoading && (
-                <p role="status" className="mt-1 text-xs text-gray-500">
+                <p role="status" className="mt-1 text-xs text-[var(--text-muted)]">
                   Loading products…
                 </p>
               )}
               {productsError && (
-                <p role="alert" className="mt-1 text-xs text-red-700">
+                <p role="alert" className="mt-1 text-xs text-[var(--danger)]">
                   {productsError}
                 </p>
               )}
@@ -220,7 +220,7 @@ export default function NewOrderPage() {
             <div>
               <label
                 htmlFor="dimensions"
-                className="text-sm font-medium text-gray-700"
+                className="text-sm font-medium text-[var(--text-secondary)]"
               >
                 Dimensions / Specifications
               </label>
@@ -239,7 +239,7 @@ export default function NewOrderPage() {
               <div>
                 <label
                   htmlFor="quantity"
-                  className="text-sm font-medium text-gray-700"
+                  className="text-sm font-medium text-[var(--text-secondary)]"
                 >
                   Quantity
                 </label>
@@ -259,7 +259,7 @@ export default function NewOrderPage() {
               <div>
                 <label
                   htmlFor="unit"
-                  className="text-sm font-medium text-gray-700"
+                  className="text-sm font-medium text-[var(--text-secondary)]"
                 >
                   Unit
                 </label>
@@ -278,8 +278,8 @@ export default function NewOrderPage() {
               </div>
             </div>
 
-            <div className="border-t border-gray-200 pt-5">
-              <h2 className="text-lg font-semibold text-gray-900">
+            <div className="border-t border-[var(--border)] pt-5">
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                 Delivery Details
               </h2>
             </div>
@@ -287,7 +287,7 @@ export default function NewOrderPage() {
             <div>
               <label
                 htmlFor="deliveryDate"
-                className="text-sm font-medium text-gray-700"
+                className="text-sm font-medium text-[var(--text-secondary)]"
               >
                 Preferred Delivery Date
               </label>
@@ -306,7 +306,7 @@ export default function NewOrderPage() {
             <div>
               <label
                 htmlFor="deliveryAddress"
-                className="text-sm font-medium text-gray-700"
+                className="text-sm font-medium text-[var(--text-secondary)]"
               >
                 Delivery Address
               </label>
@@ -324,7 +324,7 @@ export default function NewOrderPage() {
             <div>
               <label
                 htmlFor="notes"
-                className="text-sm font-medium text-gray-700"
+                className="text-sm font-medium text-[var(--text-secondary)]"
               >
                 Additional Instructions
               </label>
@@ -340,10 +340,10 @@ export default function NewOrderPage() {
             </div>
           </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-3 border-t border-[var(--border)] bg-[var(--surface-muted)] px-6 py-4 sm:flex-row sm:justify-end">
             <Link
               href="/portal/orders"
-              className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-center text-sm font-semibold hover:bg-gray-100"
+              className="rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-5 py-2.5 text-center text-sm font-semibold hover:bg-[var(--surface-raised)]"
             >
               Cancel
             </Link>

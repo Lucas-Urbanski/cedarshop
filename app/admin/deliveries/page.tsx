@@ -43,9 +43,9 @@ const timeWindows = [
 const driverRoleValues = ["Driver", "driver"];
 
 const statusStyles: Record<string, string> = {
-  Ready: "border-amber-500/30 bg-amber-500/10 text-amber-500",
+  Ready: "border-amber-500/30 bg-amber-500/10 text-[var(--warning)]",
   "In Progress": "border-sky-500/30 bg-sky-500/10 text-sky-500",
-  Delivered: "border-green-500/30 bg-green-500/10 text-green-500",
+  Delivered: "border-green-500/30 bg-green-500/10 text-[var(--success)]",
 };
 
 function displayOrderId(id: string) {
@@ -266,12 +266,12 @@ export default function AdminDeliveriesPage() {
       </header>
 
       {loadError && (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--danger)]">
           {loadError}
         </p>
       )}
       {message && (
-        <p role="status" className="text-sm text-green-600">
+        <p role="status" className="text-sm text-[var(--success)]">
           {message}
         </p>
       )}
@@ -283,13 +283,13 @@ export default function AdminDeliveriesPage() {
               Orders awaiting delivery
             </h2>
           </div>
-          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-sm font-semibold text-amber-500">
+          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-sm font-semibold text-[var(--warning)]">
             {unscheduledOrders.length} to schedule
           </span>
         </div>
 
         {!drivers.loading && drivers.items.length === 0 && (
-          <p className="mb-4 text-sm text-amber-500">
+          <p className="mb-4 text-sm text-[var(--warning)]">
             No driver accounts were found. Assign the Driver role to a user
             before scheduling deliveries.
           </p>
@@ -520,7 +520,7 @@ export default function AdminDeliveriesPage() {
             </div>
 
             {error && (
-              <p role="alert" className="text-sm text-red-500">
+              <p role="alert" className="text-sm text-[var(--danger)]">
                 {error}
               </p>
             )}

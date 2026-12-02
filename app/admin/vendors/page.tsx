@@ -267,12 +267,12 @@ export default function VendorsPage() {
       </header>
 
       {(vendorsError || failure) && (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--danger)]">
           {vendorsError || failure}
         </p>
       )}
       {notice && (
-        <p role="status" className="text-sm text-green-600">
+        <p role="status" className="text-sm text-[var(--success)]">
           {notice}
         </p>
       )}
@@ -520,7 +520,7 @@ export default function VendorsPage() {
                   </button>
                   <button
                     type="button"
-                    className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                    className="rounded-lg border border-[var(--danger)] px-3 py-2 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-surface)]"
                     onClick={() => void removeVendor(vendor)}
                   >
                     Delete
@@ -634,7 +634,7 @@ export default function VendorsPage() {
                 />
               </label>
               {requestFailure && (
-                <p role="alert" className="text-sm text-red-500">
+                <p role="alert" className="text-sm text-[var(--danger)]">
                   {requestFailure}
                 </p>
               )}

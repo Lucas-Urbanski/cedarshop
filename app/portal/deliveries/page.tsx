@@ -35,15 +35,15 @@ function DeliveryProgress({ delivery }: { delivery: Delivery }) {
             className="text-center"
           >
             <span
-              className={`mx-auto block h-1.5 rounded-full ${reached ? "bg-green-700" : "bg-gray-200"}`}
+              className={`mx-auto block h-1.5 rounded-full ${reached ? "bg-green-700" : "bg-[var(--border)]"}`}
             />
             <span
-              className={`mt-2 block text-xs font-semibold ${reached ? "text-gray-900" : "text-gray-400"}`}
+              className={`mt-2 block text-xs font-semibold ${reached ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}
             >
               {step.label}
             </span>
             {timestamps[step.status] && (
-              <span className="block text-[11px] text-gray-500">
+              <span className="block text-[11px] text-[var(--text-muted)]">
                 {timestamps[step.status]}
               </span>
             )}
@@ -59,13 +59,13 @@ function getStatusStyle(status: DeliveryStatus) {
     case "Scheduled":
       return "bg-purple-100 text-purple-800";
     case "In Transit":
-      return "bg-blue-100 text-blue-800";
+      return "bg-[var(--info-surface)] text-[var(--info)]";
     case "Delivered":
-      return "bg-green-100 text-green-800";
+      return "bg-[var(--success-surface)] text-[var(--success)]";
     case "Delayed":
-      return "bg-red-100 text-red-800";
+      return "bg-[var(--danger-surface)] text-[var(--danger)]";
     default:
-      return "bg-gray-100 text-gray-800";
+      return "bg-[var(--surface-raised)] text-[var(--text-primary)]";
   }
 }
 
@@ -147,48 +147,48 @@ export default function DeliveriesPage() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[var(--surface-muted)] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">My Deliveries</h1>
+          <h1 className="text-3xl font-bold text-[var(--text-primary)]">My Deliveries</h1>
         </div>
 
         {error && (
-          <p role="alert" className="mb-5 text-sm text-red-700">
+          <p role="alert" className="mb-5 text-sm text-[var(--danger)]">
             {error}
           </p>
         )}
 
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
-            <p className="text-sm text-gray-500">Active Deliveries</p>
-            <p className="mt-2 text-2xl font-bold text-blue-700">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">Active Deliveries</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--info)]">
               {activeCount}
             </p>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
-            <p className="text-sm text-gray-500">Delivered</p>
-            <p className="mt-2 text-2xl font-bold text-green-700">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">Delivered</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--success)]">
               {deliveredCount}
             </p>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
-            <p className="text-sm text-gray-500">Delayed</p>
-            <p className="mt-2 text-2xl font-bold text-red-700">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">Delayed</p>
+            <p className="mt-2 text-2xl font-bold text-[var(--danger)]">
               {delayedCount}
             </p>
           </div>
         </div>
 
-        <div className="mb-6 flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
           <input
             type="text"
             placeholder="Search delivery, order ID, or product..."
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 placeholder:text-gray-500 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100 sm:max-w-md"
+            className="w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100 sm:max-w-md"
           />
 
           <select
@@ -196,7 +196,7 @@ export default function DeliveriesPage() {
             onChange={(event) =>
               setStatusFilter(event.target.value as DeliveryStatus | "All")
             }
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
+            className="rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
           >
             <option value="All">All statuses</option>
             <option value="Scheduled">Scheduled</option>
@@ -210,14 +210,14 @@ export default function DeliveriesPage() {
           {filteredDeliveries.map((delivery) => (
             <article
               key={delivery.id}
-              className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm transition-shadow hover:shadow-md"
             >
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-gray-900">
+                  <h2 className="text-lg font-bold text-[var(--text-primary)]">
                     {delivery.id}
                   </h2>
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-1 text-sm text-[var(--text-muted)]">
                     Order {delivery.orderId}
                   </p>
                 </div>
@@ -231,21 +231,21 @@ export default function DeliveriesPage() {
 
               <div className="space-y-3 text-sm">
                 <div>
-                  <p className="text-gray-500">Product</p>
-                  <p className="font-medium text-gray-900">{delivery.items}</p>
+                  <p className="text-[var(--text-muted)]">Product</p>
+                  <p className="font-medium text-[var(--text-primary)]">{delivery.items}</p>
                 </div>
 
                 <div>
-                  <p className="text-gray-500">Delivery date</p>
-                  <p className="font-medium text-gray-900">
+                  <p className="text-[var(--text-muted)]">Delivery date</p>
+                  <p className="font-medium text-[var(--text-primary)]">
                     {delivery.date}
                     {delivery.scheduledTime && ` · ${delivery.scheduledTime}`}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-gray-500">Delivery address</p>
-                  <p className="font-medium text-gray-900">
+                  <p className="text-[var(--text-muted)]">Delivery address</p>
+                  <p className="font-medium text-[var(--text-primary)]">
                     {delivery.address}
                   </p>
                 </div>
@@ -253,7 +253,7 @@ export default function DeliveriesPage() {
 
               <DeliveryProgress delivery={delivery} />
 
-              <div className="mt-5 border-t border-gray-100 pt-4">
+              <div className="mt-5 border-t border-[var(--border)] pt-4">
                 <button
                   type="button"
                   onClick={() => setSelectedDelivery(delivery)}
@@ -270,19 +270,19 @@ export default function DeliveriesPage() {
           {loading && (
             <div
               role="status"
-              className="rounded-xl border border-gray-200 bg-white p-10 text-center text-gray-500 lg:col-span-2"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center text-[var(--text-muted)] lg:col-span-2"
             >
               Loading deliveries…
             </div>
           )}
           {!loading && filteredDeliveries.length === 0 && (
-            <div className="rounded-xl border border-gray-200 bg-white p-10 text-center text-gray-500 lg:col-span-2">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center text-[var(--text-muted)] lg:col-span-2">
               No deliveries are available for this account.
             </div>
           )}
         </div>
 
-        <p className="mt-5 text-sm text-gray-500">
+        <p className="mt-5 text-sm text-[var(--text-muted)]">
           Showing {filteredDeliveries.length} of {deliveries.length} deliveries
         </p>
 
@@ -292,12 +292,12 @@ export default function DeliveriesPage() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="delivery-details-title"
-              className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl text-gray-600"
+              className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl bg-[var(--surface)] p-6 shadow-xl text-[var(--text-secondary)]"
             >
               <div className="mb-5 flex items-center justify-between gap-3">
                 <h2
                   id="delivery-details-title"
-                  className="text-xl font-bold text-gray-900"
+                  className="text-xl font-bold text-[var(--text-primary)]"
                 >
                   Delivery Details
                 </h2>
@@ -306,7 +306,7 @@ export default function DeliveriesPage() {
                   type="button"
                   onClick={() => setSelectedDelivery(null)}
                   aria-label="Close delivery details"
-                  className="text-xl text-gray-500 hover:text-gray-900"
+                  className="text-xl text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
                   ✕
                 </button>
@@ -345,21 +345,21 @@ export default function DeliveriesPage() {
 
               <DeliveryProgress delivery={selectedDelivery} />
 
-              <div className="mt-5 rounded-lg bg-gray-50 p-4">
-                <p className="font-semibold text-gray-800">Latest update</p>
-                <p className="mt-1 text-sm text-gray-600">
+              <div className="mt-5 rounded-lg bg-[var(--surface-muted)] p-4">
+                <p className="font-semibold text-[var(--text-primary)]">Latest update</p>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   {selectedDelivery.trackingNote}
                 </p>
               </div>
 
               {selectedDelivery.status === "Delivered" && (
                 <section
-                  className="mt-5 rounded-lg border border-gray-200 p-4"
+                  className="mt-5 rounded-lg border border-[var(--border)] p-4"
                   aria-labelledby="delivery-proof-title"
                 >
                   <h3
                     id="delivery-proof-title"
-                    className="font-semibold text-gray-900"
+                    className="font-semibold text-[var(--text-primary)]"
                   >
                     Proof of delivery
                   </h3>
@@ -368,31 +368,31 @@ export default function DeliveriesPage() {
                     <img
                       src={selectedDelivery.proofPhoto}
                       alt={`Photo of the delivered load for order ${selectedDelivery.orderId}`}
-                      className="mt-3 max-h-80 w-full rounded-lg bg-gray-100 object-contain"
+                      className="mt-3 max-h-80 w-full rounded-lg bg-[var(--surface-raised)] object-contain"
                     />
                   ) : (
-                    <p className="mt-2 text-sm text-gray-500">
+                    <p className="mt-2 text-sm text-[var(--text-muted)]">
                       No photo was recorded for this delivery.
                     </p>
                   )}
                   <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
                     <div>
-                      <dt className="text-gray-500">Received by</dt>
-                      <dd className="font-medium text-gray-900">
+                      <dt className="text-[var(--text-muted)]">Received by</dt>
+                      <dd className="font-medium text-[var(--text-primary)]">
                         {selectedDelivery.proofReceivedBy || "Not recorded"}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-gray-500">Delivered at</dt>
-                      <dd className="font-medium text-gray-900">
+                      <dt className="text-[var(--text-muted)]">Delivered at</dt>
+                      <dd className="font-medium text-[var(--text-primary)]">
                         {formatDeliveryTime(selectedDelivery.deliveredAt) ||
                           "Not recorded"}
                       </dd>
                     </div>
                     {selectedDelivery.proofNote && (
                       <div className="col-span-2">
-                        <dt className="text-gray-500">Driver note</dt>
-                        <dd className="text-gray-900">
+                        <dt className="text-[var(--text-muted)]">Driver note</dt>
+                        <dd className="text-[var(--text-primary)]">
                           {selectedDelivery.proofNote}
                         </dd>
                       </div>
@@ -405,7 +405,7 @@ export default function DeliveriesPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedDelivery(null)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  className="rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
                 >
                   Close
                 </button>
