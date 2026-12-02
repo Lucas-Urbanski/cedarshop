@@ -568,7 +568,7 @@ export default function AddInventoryDialog({
                 </select>
               </label>
               <label className="inventory-field">
-                Quantity received (pieces)
+                Pieces received
                 <input
                   name="quantity"
                   type="number"
@@ -639,7 +639,7 @@ function StockDetailsFields() {
           name="dimensions"
           required
           maxLength={80}
-          placeholder="e.g. 2 × 4 · 8 ft"
+          placeholder="e.g. 2 x 4 · 8 ft"
         />
       </label>
       <label className="inventory-field">
@@ -655,17 +655,6 @@ function StockDetailsFields() {
       <label className="inventory-field">
         Bay / rack
         <input name="bay" required maxLength={24} />
-      </label>
-      <label className="inventory-field">
-        Minimum stock
-        <input
-          name="minimum"
-          type="number"
-          min="0"
-          max="1000000"
-          step="1"
-          required
-        />
       </label>
     </div>
   );

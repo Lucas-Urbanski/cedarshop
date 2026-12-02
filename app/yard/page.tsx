@@ -324,7 +324,7 @@ export default function InventoryPage() {
             </p>
 
             <label>
-              Count on hand (pieces)
+              Pieces On Hand
               <input
                 name="quantity"
                 type="number"
@@ -345,48 +345,34 @@ export default function InventoryPage() {
                   ))}
                 </select>
               </label>
-
-              <label>
-                Bay / rack
-                <input
-                  name="bay"
-                  required
-                  maxLength={24}
-                  defaultValue={editing.bay}
-                />
-              </label>
             </div>
 
             <div className="yard-form-grid">
               <label>
-                Oven-dry weight per piece (lb)
+                Weight Per Piece
                 <input
                   name="dryWeightPerUnitLbs"
                   type="number"
                   min="0.01"
-                  step="0.01"
-                  defaultValue={editing.dryWeightPerUnitLbs ?? ""}
+                  step="1"
+                  defaultValue={editing.dryWeightPerUnitLbs ?? "0"}
                 />
               </label>
 
               <label>
-                Moisture content (%)
+                Moisture Content (%)
                 <input
                   name="moisturePercent"
                   type="number"
                   min="0"
                   step="0.1"
-                  defaultValue={editing.moisturePercent ?? ""}
+                  defaultValue={editing.moisturePercent ?? "0"}
                 />
               </label>
             </div>
-            <p className="yard-muted">
-              Enter both values for an estimated total weight. Moisture is
-              measured against oven-dry weight.
-            </p>
 
             <label>
-              Reason for adjustment
+              Reason For Adjustment
               <textarea
                 name="reason"
                 required

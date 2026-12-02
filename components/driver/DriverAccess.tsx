@@ -18,11 +18,6 @@ const navigation: readonly WorkspaceNavigationItem[] = [
     label: "Delivery board",
     icon: "dashboard",
   },
-  {
-    href: "/driver/dashboard#stops",
-    label: "Route stops",
-    icon: "mapPin",
-  },
 ];
 
 function DriverShell({ children }: ChildrenProps) {

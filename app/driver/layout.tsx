@@ -17,11 +17,6 @@ const navigation: readonly WorkspaceNavigationItem[] = [
     icon: "dashboard",
   },
   {
-    href: "/driver#stops",
-    label: "Route stops",
-    icon: "mapPin",
-  },
-  {
     href: "/downloads",
     label: "Install app",
     icon: "mobile",

@@ -33,7 +33,7 @@ import type { ProductRecord } from "@/types/types";
 
 const workflowNavigation: WorkflowNavigationItem[] = [
   {
-    label: "My Orders",
+    label: "My Cart",
     href: "/portal",
     role: "Customer",
     icon: <ShoppingCart aria-hidden="true" />,

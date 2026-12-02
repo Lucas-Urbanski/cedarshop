@@ -173,7 +173,7 @@ export default function ReportsPage() {
         "Bay",
         "Sale price CAD",
         "Unit cost CAD",
-        "Oven-dry weight per piece lb",
+        "Weight per piece",
         "Moisture percent",
         "Estimated total weight lb",
       ],
