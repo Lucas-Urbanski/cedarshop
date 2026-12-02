@@ -303,7 +303,7 @@ export default function SalesDashboard() {
         </div>
 
         {(productsError || inventoryError) && (
-          <p role="alert" className="text-sm text-red-500">
+          <p role="alert" className="text-sm text-[var(--danger)]">
             {productsError || inventoryError}
           </p>
         )}
@@ -312,8 +312,8 @@ export default function SalesDashboard() {
             role={quoteMessage === "Quote saved." ? "status" : "alert"}
             className={`text-sm ${
               quoteMessage === "Quote saved."
-                ? "text-green-600"
-                : "text-red-500"
+                ? "text-[var(--success)]"
+                : "text-[var(--danger)]"
             }`}
           >
             {quoteMessage}

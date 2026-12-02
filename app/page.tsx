@@ -29,6 +29,7 @@ import type {
 import { auth } from "@/utils/firebase";
 import { confirmEmailVerified, loadSignedInAccount } from "@/utils/userProfile";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
+import "@/styles/storefront.css";
 import type { ProductRecord } from "@/types/types";
 
 const workflowNavigation: WorkflowNavigationItem[] = [
@@ -143,10 +144,34 @@ function Navbar({ user, children }: NavbarProps) {
   );
 }
 
+// Product photos are matched on the product name; the timber yard shot is the
+// fallback so every card still shows material rather than an empty panel.
+const productPhotos: { match: RegExp; src: string }[] = [
+  { match: /post|4\s*x\s*4|6\s*x\s*6|8\s*x\s*8/i, src: "/images/store/post.jpg" },
+  { match: /beam|timber|mantel/i, src: "/images/store/timber.jpg" },
+  { match: /fence|picket|rail/i, src: "/images/store/fence.jpg" },
+  { match: /deck|plank|board|1\s*x\s*[46]|5\/4/i, src: "/images/store/decking.jpg" },
+  { match: /2\s*x\s*4|stud|dimension/i, src: "/images/store/2x4.jpg" },
+];
+
+function productPhoto(name: string) {
+  return (
+    productPhotos.find(({ match }) => match.test(name))?.src ??
+    "/images/store/yard.jpg"
+  );
+}
+
 function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="popularProductCard">
       <div className="productCardMedia">
+        <Image
+          src={productPhoto(product.name)}
+          alt=""
+          fill
+          sizes="(max-width: 760px) 70vw, 18vw"
+          className="productCardImage"
+        />
         <div className="productCardActions">
           <Link
             href={`/portal/newOrders/?product=${encodeURIComponent(product.sku)}`}
@@ -423,6 +448,22 @@ export default function HomePage() {
             Whether you are planning a weekend project or managing a jobsite, we
             are here to help you get started.
           </p>
+        </div>
+        <div className="storeHighlightsMedia">
+          <Image
+            src="/images/store/yard.jpg"
+            alt="Cedar lumber stacked in the covered yard"
+            width={1000}
+            height={750}
+            sizes="(max-width: 760px) 90vw, 40vw"
+          />
+          <Image
+            src="/images/store/workshop.jpg"
+            alt="A planed cedar board in the workshop"
+            width={1000}
+            height={750}
+            sizes="(max-width: 760px) 90vw, 40vw"
+          />
         </div>
       </section>
     </main>

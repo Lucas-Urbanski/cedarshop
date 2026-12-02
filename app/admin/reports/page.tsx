@@ -97,7 +97,7 @@ function ReportCard({
             {description}
           </p>
           {error ? (
-            <p role="alert" className="mt-3 text-sm text-red-500">
+            <p role="alert" className="mt-3 text-sm text-[var(--danger)]">
               {error}
             </p>
           ) : (
