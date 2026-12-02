@@ -1,50 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { addDoc, collection, type DocumentData } from "firebase/firestore";
+import { addDoc, collection } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import { auth, db } from "@/utils/firebase";
 import type {
+  CsvValue,
   CustomerOrderRecord,
   DeliveryRecord,
   InventoryRecord,
   ProductCostRecord,
   ProductRecord,
+  ReportCardActions,
+  ReportCardProps,
+  SavedReportSnapshot,
   SalesQuoteRecord,
   VendorRecord,
   YardLossRecord,
 } from "@/types/types";
 import { estimateWoodWeightLbs } from "@/utils/woodWeight";
-
-type CsvValue = string | number | boolean | null | undefined;
-
-interface ReportCardProps {
-  category: string;
-  title: string;
-  description: string;
-  filename: string;
-  headers: string[];
-  rows: CsvValue[][];
-  loading: boolean;
-  error: string | null;
-}
-
-interface ReportCardActions extends ReportCardProps {
-  onSaveSnapshot: (report: ReportCardProps) => void;
-  savingSnapshot: boolean;
-}
-
-interface SavedReportSnapshot extends DocumentData {
-  category: string;
-  title: string;
-  filename: string;
-  headers: string[];
-  rows: Record<string, CsvValue>[];
-  recordCount: number;
-  createdAt: string;
-  createdBy: string;
-}
 
 function csvCell(value: CsvValue) {
   let text =
@@ -424,9 +399,6 @@ export default function ReportsPage() {
     <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
       <header>
         <h1 className="text-3xl font-bold tracking-tight">Reports</h1>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          Download current CSVs or save immutable snapshots for later review.
-        </p>
       </header>
       {snapshotError && <p role="alert">{snapshotError}</p>}
       {snapshotMessage && <p role="status">{snapshotMessage}</p>}

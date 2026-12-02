@@ -6,6 +6,7 @@ import { collection, doc, runTransaction } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { InventoryRecord, ProductRecord } from "@/types/types";
+import { cardClass, inputClass, primaryButton } from "@/styles/tailwind";
 import { auth, db } from "@/utils/firebase";
 
 const GST_RATE = 0.05;
@@ -64,15 +65,6 @@ const money = (amount: number) =>
     style: "currency",
     currency: "CAD",
   });
-
-const cardClass =
-  "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm";
-
-const inputClass =
-  "w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-3 py-2.5 text-[var(--text-primary)] outline-none focus:border-[var(--accent)]";
-
-const primaryButton =
-  "rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110";
 
 export default function SalesDashboard() {
   const {

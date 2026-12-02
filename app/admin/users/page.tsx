@@ -1,41 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { doc, updateDoc, type DocumentData } from "firebase/firestore";
+import { doc, updateDoc } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
+import type { AccountDraft, AccountRecord, AccountRole } from "@/types/types";
+import { accountRoles } from "@/types/types";
 import { auth, db } from "@/utils/firebase";
-
-type AccountRole =
-  | "customer"
-  | "driver"
-  | "floorstaff"
-  | "salesstaff"
-  | "administrator";
-
-interface AccountRecord extends DocumentData {
-  email?: string;
-  fullName?: string;
-  role: string;
-  authorized?: boolean;
-}
-
-interface AccountDraft {
-  role: AccountRole;
-  authorized: boolean;
-}
-
-const roles: readonly AccountRole[] = [
-  "customer",
-  "driver",
-  "floorstaff",
-  "salesstaff",
-  "administrator",
-];
 
 function normalizedRole(role: string): AccountRole {
   const normalized = role.toLowerCase().replace(/\s+/g, "");
-  return roles.find((option) => option === normalized) ?? "customer";
+  return accountRoles.find((option) => option === normalized) ?? "customer";
 }
 
 function accountDraft(account: AccountRecord): AccountDraft {
@@ -168,7 +143,7 @@ export default function AdminUsersPage() {
                       value={draft.role}
                       disabled={isCurrentUser || savingUid === account.id}
                       onChange={(event) => {
-                        const selectedRole = roles.find(
+                        const selectedRole = accountRoles.find(
                           (role) => role === event.target.value,
                         );
                         if (selectedRole) {
@@ -178,7 +153,7 @@ export default function AdminUsersPage() {
                         }
                       }}
                     >
-                      {roles.map((role) => (
+                      {accountRoles.map((role) => (
                         <option key={role} value={role}>
                           {role}
                         </option>

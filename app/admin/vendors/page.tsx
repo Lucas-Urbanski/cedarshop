@@ -9,14 +9,12 @@ import {
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { VendorRecord } from "@/types/types";
+import {
+  cardClass,
+  inputClass,
+  primaryButtonDisabledWithCursor as buttonClass,
+} from "@/styles/tailwind";
 import { db } from "@/utils/firebase";
-
-const cardClass =
-  "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm";
-const inputClass =
-  "w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-3 py-2.5 text-[var(--text-primary)] outline-none focus:border-[var(--accent)]";
-const buttonClass =
-  "rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50";
 
 function generateVendorCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(3));

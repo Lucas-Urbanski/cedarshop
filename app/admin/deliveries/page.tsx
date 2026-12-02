@@ -17,20 +17,14 @@ import type {
   Identified,
   ScheduleForm,
 } from "@/types/types";
+import {
+  cardClass,
+  inputClass,
+  primaryButtonDisabled as primaryButton,
+  secondaryButton,
+} from "@/styles/tailwind";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
 import { db } from "@/utils/firebase";
-
-const cardClass =
-  "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm";
-
-const inputClass =
-  "w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-3 py-2.5 text-[var(--text-primary)] outline-none focus:border-[var(--accent)]";
-
-const primaryButton =
-  "rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50";
-
-const secondaryButton =
-  "rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] disabled:opacity-50";
 
 const timeWindows = [
   "8:00 – 10:00 AM",

@@ -1,3 +1,4 @@
+import type { DocumentData } from "firebase/firestore";
 import type { ReactNode } from "react";
 
 export type Identified<T> = T & { id: string };
@@ -9,6 +10,21 @@ export type UserRole =
   | "SalesStaff"
   | "Administrator";
 
+export type AccountRole =
+  | "customer"
+  | "driver"
+  | "floorstaff"
+  | "salesstaff"
+  | "administrator";
+
+export const accountRoles: readonly AccountRole[] = [
+  "customer",
+  "driver",
+  "floorstaff",
+  "salesstaff",
+  "administrator",
+];
+
 export interface ChildrenProps {
   readonly children: ReactNode;
 }
@@ -17,6 +33,18 @@ export interface UserProfile {
   name: string;
   role: UserRole;
   email: string;
+}
+
+export interface AccountRecord extends DocumentData {
+  email?: string;
+  fullName?: string;
+  role: string;
+  authorized?: boolean;
+}
+
+export interface AccountDraft {
+  role: AccountRole;
+  authorized: boolean;
 }
 
 export interface NavbarProps {
@@ -417,6 +445,35 @@ export interface SalesQuoteRecord {
   taxRate?: number;
   tax?: number;
   total: number;
+}
+
+export type CsvValue = string | number | boolean | null | undefined;
+
+export interface ReportCardProps {
+  category: string;
+  title: string;
+  description: string;
+  filename: string;
+  headers: string[];
+  rows: CsvValue[][];
+  loading: boolean;
+  error: string | null;
+}
+
+export interface ReportCardActions extends ReportCardProps {
+  onSaveSnapshot: (report: ReportCardProps) => void;
+  savingSnapshot: boolean;
+}
+
+export interface SavedReportSnapshot extends DocumentData {
+  category: string;
+  title: string;
+  filename: string;
+  headers: string[];
+  rows: Record<string, CsvValue>[];
+  recordCount: number;
+  createdAt: string;
+  createdBy: string;
 }
 
 export interface YardActivityRecord {
