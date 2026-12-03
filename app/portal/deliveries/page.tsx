@@ -8,7 +8,21 @@ import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { DeliveryRecord } from "@/utils/types/types";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
 import { auth } from "@/utils/firebase";
-import CustomerDeliveryMap from "@/components/customer/CustomerDeliveryMap";
+import dynamic from "next/dynamic";
+
+// MapLibre is large, so it is fetched only when a customer opens an in-transit
+// delivery rather than shipping with the deliveries route.
+const CustomerDeliveryMap = dynamic(
+  () => import("@/components/customer/CustomerDeliveryMap"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="grid h-[450px] w-full place-items-center rounded-xl border border-[var(--border)] text-sm text-[var(--text-muted)]">
+        Loading live map…
+      </div>
+    ),
+  },
+);
 
 const deliverySteps: { status: DeliveryStatus; label: string }[] = [
   { status: "Scheduled", label: "Scheduled" },

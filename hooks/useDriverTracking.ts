@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "@/utils/firebase";
 import { updateDeliveryRoute } from "@/utils/route/route";
@@ -8,15 +8,41 @@ interface TrackingOptions {
   isActive: boolean;
 }
 
-export function useDriverTracking({
-  deliveryId,
-  isActive,
-}: TrackingOptions) {
-  const lastRouteUpdateRef = useRef<number>(0);
-  const [trackingError, setTrackingError] = useState<{
-    deliveryId: string;
-    message: string;
-  } | null>(null);
+interface Coordinates {
+  lat: number;
+  lng: number;
+}
+
+interface TrackingError {
+  deliveryId: string;
+  message: string;
+}
+
+// GPS fixes arrive every few seconds, so writing each one would cost a Firestore
+// write per fix and repaint every customer's map. Only write when the driver has
+// actually moved or enough time has passed.
+const WRITE_INTERVAL_MS = 15_000;
+const MIN_MOVE_METERS = 20;
+const ROUTE_INTERVAL_MS = 60_000;
+
+function metersBetween(from: Coordinates, to: Coordinates) {
+  const earthRadius = 6_371_000;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const deltaLat = toRadians(to.lat - from.lat);
+  const deltaLng = toRadians(to.lng - from.lng);
+  const startLat = toRadians(from.lat);
+  const endLat = toRadians(to.lat);
+  const haversine =
+    Math.sin(deltaLat / 2) ** 2 +
+    Math.cos(startLat) * Math.cos(endLat) * Math.sin(deltaLng / 2) ** 2;
+
+  return 2 * earthRadius * Math.asin(Math.sqrt(haversine));
+}
+
+export function useDriverTracking({ deliveryId, isActive }: TrackingOptions) {
+  const [trackingError, setTrackingError] = useState<TrackingError | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!isActive) return;
@@ -24,11 +50,37 @@ export function useDriverTracking({
       return;
     }
 
-    const updatePosition = async (position: GeolocationPosition) => {
+    let active = true;
+    let lastWriteAt = 0;
+    let lastRouteAt = 0;
+    let lastSent: Coordinates | null = null;
+
+    const reportError = (caught: unknown, fallback: string) => {
+      console.error(fallback, caught);
+      if (!active) return;
+      setTrackingError({
+        deliveryId,
+        message: caught instanceof Error ? caught.message : fallback,
+      });
+    };
+
+    const sendLocation = (position: GeolocationPosition) => {
       const { latitude: lat, longitude: lng, heading, speed } = position.coords;
       const now = Date.now();
+      const moved = lastSent ? metersBetween(lastSent, { lat, lng }) : Infinity;
 
-      await updateDoc(doc(db, "deliveries", deliveryId), {
+      if (
+        lastSent &&
+        now - lastWriteAt < WRITE_INTERVAL_MS &&
+        moved < MIN_MOVE_METERS
+      ) {
+        return;
+      }
+
+      lastWriteAt = now;
+      lastSent = { lat, lng };
+
+      void updateDoc(doc(db, "deliveries", deliveryId), {
         driverLocation: {
           lat,
           lng,
@@ -36,63 +88,42 @@ export function useDriverTracking({
           speed: speed ?? 0,
           updatedAt: serverTimestamp(),
         },
-      });
+      })
+        .then(() => {
+          if (active) setTrackingError(null);
+        })
+        .catch((caught: unknown) =>
+          reportError(caught, "The driver's location could not be updated."),
+        );
 
-      setTrackingError(null);
-      if (now - lastRouteUpdateRef.current >= 60_000) {
-        lastRouteUpdateRef.current = now;
-        try {
-          await updateDeliveryRoute({
-            deliveryId,
-            origin: { lng, lat },
-          });
-        } catch (routeError) {
-          console.error("Could not update the delivery route.", routeError);
-          setTrackingError({
-            deliveryId,
-            message:
-              routeError instanceof Error
-                ? routeError.message
-                : "The delivery route could not be updated.",
-          });
-        }
-      }
+      if (now - lastRouteAt < ROUTE_INTERVAL_MS) return;
+
+      lastRouteAt = now;
+      void updateDeliveryRoute({ deliveryId, origin: { lng, lat } }).catch(
+        (caught: unknown) =>
+          reportError(caught, "The delivery route could not be updated."),
+      );
     };
 
     const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        void updatePosition(position).catch((updateError: unknown) => {
-          console.error("Could not update the driver's location.", updateError);
-          setTrackingError({
-            deliveryId,
-            message:
-              updateError instanceof Error
-                ? updateError.message
-                : "The driver's location could not be updated.",
-          });
-        });
-      },
-      (gpsError) => {
-        console.error("GPS tracking error.", gpsError);
-        setTrackingError({
-          deliveryId,
-          message: gpsError.message || "GPS tracking is unavailable.",
-        });
-      },
+      sendLocation,
+      (gpsError) => reportError(gpsError, "GPS tracking is unavailable."),
       {
         enableHighAccuracy: true,
-        maximumAge: 5000,
-        timeout: 10000,
+        maximumAge: 15_000,
+        timeout: 10_000,
       },
     );
 
-    return () => navigator.geolocation.clearWatch(watchId);
+    return () => {
+      active = false;
+      navigator.geolocation.clearWatch(watchId);
+    };
   }, [deliveryId, isActive]);
 
   const unsupported =
-    isActive &&
-    typeof navigator !== "undefined" &&
-    !navigator.geolocation;
+    isActive && typeof navigator !== "undefined" && !navigator.geolocation;
+
   return {
     error: !isActive
       ? null

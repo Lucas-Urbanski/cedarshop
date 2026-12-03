@@ -44,6 +44,7 @@ export default function CustomerDeliveryMap({ deliveryId }: Props) {
     let latestData: DocumentData | undefined;
     let mapReady = false;
     let hasFittedLocations = false;
+    let lastRoute: unknown;
     let truckMarker: maplibregl.Marker | null = null;
     let destinationMarker: maplibregl.Marker | null = null;
 
@@ -83,7 +84,12 @@ export default function CustomerDeliveryMap({ deliveryId }: Props) {
       }
 
       const routeSource = map.getSource("delivery-route");
-      if (latestData.routeGeoJson && routeSource) {
+      if (
+        latestData.routeGeoJson &&
+        latestData.routeGeoJson !== lastRoute &&
+        routeSource
+      ) {
+        lastRoute = latestData.routeGeoJson;
         (routeSource as maplibregl.GeoJSONSource).setData(
           latestData.routeGeoJson,
         );
@@ -101,6 +107,8 @@ export default function CustomerDeliveryMap({ deliveryId }: Props) {
           if (location) {
             map.setCenter([location.lng, location.lat]);
             map.setZoom(12);
+            // Frame the delivery once; after that the customer is free to pan.
+            hasFittedLocations = true;
           }
         }
       }
