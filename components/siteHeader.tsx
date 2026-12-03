@@ -3,20 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
 
 import { LogoutButton } from "@/components/auth/logoutButton";
 import logo from "@/images/CedarShopLogo.png";
-
-export interface SiteHeaderProps {
-  /** Storefront pages centre the search box; workspaces leave the middle empty. */
-  children?: ReactNode;
-  /** First name shown in the greeting; omitted when the name is unknown. */
-  displayName?: string | null;
-  /** null while the session is still resolving. */
-  signedIn?: boolean | null;
-  variant?: "storefront" | "workspace";
-}
+import type { SiteHeaderProps } from "@/utils/types/types";
 
 export default function SiteHeader({
   children,

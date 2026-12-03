@@ -2,21 +2,11 @@ import { useEffect, useState } from "react";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "@/utils/firebase";
 import { updateDeliveryRoute } from "@/utils/route/route";
-
-interface TrackingOptions {
-  deliveryId: string;
-  isActive: boolean;
-}
-
-interface Coordinates {
-  lat: number;
-  lng: number;
-}
-
-interface TrackingError {
-  deliveryId: string;
-  message: string;
-}
+import type {
+  Coordinates,
+  TrackingError,
+  TrackingOptions,
+} from "@/utils/types/types";
 
 // GPS fixes arrive every few seconds, so writing each one would cost a Firestore
 // write per fix and repaint every customer's map. Only write when the driver has

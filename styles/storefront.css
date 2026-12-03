@@ -842,3 +842,58 @@
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 14%);
   object-fit: cover;
 }
+
+.storeNavigation:has(.storeNavigationLinks:empty) {
+  display: none;
+}
+
+.storeHero {
+  min-height: clamp(31rem, 49vw, 43rem);
+  place-items: center;
+  padding: clamp(3rem, 7vw, 6rem) max(1.25rem, calc((100vw - 80rem) / 2));
+  background-position: center 56%;
+}
+
+.storeHeroContent {
+  width: min(100%, 80rem);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+  backdrop-filter: none;
+}
+
+.storeHero h1 {
+  max-width: 12ch;
+  margin: 0 auto;
+  font-size: clamp(3.5rem, 8vw, 7.25rem);
+  line-height: 0.98;
+}
+
+.popularProductCard {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: 0 0.75rem 2rem var(--shadow);
+}
+
+.popularProductCard:hover {
+  box-shadow: 0 1.25rem 3rem color-mix(in srgb, var(--shadow) 160%, transparent);
+}
+
+.storeHighlights {
+  background: color-mix(in srgb, var(--surface) 70%, var(--page-bg));
+}
+
+@media (max-width: 760px) {
+  .storeHero {
+    min-height: 30rem;
+    padding: 3rem 1.25rem;
+  }
+
+  .storeHero h1 {
+    max-width: 11ch;
+    font-size: clamp(3.25rem, 12vw, 5rem);
+  }
+}

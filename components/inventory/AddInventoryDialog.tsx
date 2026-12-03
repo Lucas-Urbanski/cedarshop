@@ -11,7 +11,11 @@ import {
 } from "firebase/firestore";
 
 import type {
+  AddInventoryDialogProps,
+  AddMode,
+  InventoryDetails,
   InventoryRecord,
+  NewInventoryProduct,
   ProductRecord,
   YardLocation,
 } from "@/utils/types/types";
@@ -23,15 +27,6 @@ const locations: readonly YardLocation[] = [
   "Warehouse",
   "Kiln",
 ];
-
-interface AddInventoryDialogProps {
-  products: ProductRecord[];
-  inventory: InventoryRecord[];
-  onClose: () => void;
-  onSaved: (message: string) => void;
-}
-
-type AddMode = "existing" | "new";
 
 function isYardLocation(value: string): value is YardLocation {
   return locations.some((location) => location === value);
@@ -106,28 +101,6 @@ function readPositiveQuantity(form: FormData) {
 }
 
 const maximumQuantity = 1_000_000;
-
-interface NewInventoryProduct {
-  sku: string;
-  name: string;
-  price: number;
-  dimensions: string;
-  location: YardLocation;
-  bay: string;
-  quantity: number;
-  minimum: number;
-  dryWeightPerUnitLbs?: number;
-  moisturePercent?: number;
-}
-
-interface InventoryDetails {
-  dimensions: string;
-  location: YardLocation;
-  bay: string;
-  minimum: number;
-  dryWeightPerUnitLbs?: number;
-  moisturePercent?: number;
-}
 
 function currentUserId() {
   const user = auth.currentUser;

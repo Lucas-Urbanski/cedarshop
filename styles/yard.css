@@ -523,3 +523,56 @@
     overflow-wrap: anywhere;
   }
 }
+
+.yard-main {
+  padding-top: 34px;
+  padding-bottom: 48px;
+}
+
+.yard-panel,
+.yard-location-card,
+.yard-stat-card {
+  border-radius: 16px;
+  box-shadow: 0 0.75rem 2rem var(--shadow);
+}
+
+.yard-panel {
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.yard-location-card {
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.yard-location-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+  box-shadow: 0 1rem 2.5rem var(--shadow);
+}
+
+.yard-button {
+  min-height: 45px;
+  border-radius: 10px;
+  box-shadow: 0 0.35rem 1rem color-mix(in srgb, var(--accent-strong) 15%, transparent);
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.yard-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0.6rem 1.25rem color-mix(in srgb, var(--accent-strong) 20%, transparent);
+}
+
+.yard-table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.yard-table tbody tr:hover {
+  background: color-mix(in srgb, var(--accent-surface) 60%, var(--surface));
+}
+
+@media (max-width: 760px) {
+  .yard-main {
+    padding-top: 20px;
+    padding-bottom: 28px;
+  }
+}

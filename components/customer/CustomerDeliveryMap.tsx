@@ -5,15 +5,10 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { doc, onSnapshot, type DocumentData } from "firebase/firestore";
 import { db } from "@/utils/firebase";
-
-interface Props {
-  deliveryId: string;
-}
-
-interface Coordinates {
-  lng: number;
-  lat: number;
-}
+import type {
+  Coordinates,
+  CustomerDeliveryMapProps,
+} from "@/utils/types/types";
 
 function isCoordinates(value: unknown): value is Coordinates {
   if (typeof value !== "object" || value === null) return false;
@@ -26,7 +21,9 @@ function isCoordinates(value: unknown): value is Coordinates {
   );
 }
 
-export default function CustomerDeliveryMap({ deliveryId }: Props) {
+export default function CustomerDeliveryMap({
+  deliveryId,
+}: CustomerDeliveryMapProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const [etaMinutes, setEtaMinutes] = useState<number | null>(null);
   const [hasDriverLocation, setHasDriverLocation] = useState(false);

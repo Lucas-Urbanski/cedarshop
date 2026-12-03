@@ -7,23 +7,17 @@ import {
   doc,
   runTransaction,
   where,
-  type DocumentData,
 } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type {
   CustomerOrderRecord,
   ProductRecord,
+  SalesCustomerProfile,
 } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 
 const GST_RATE = 0.05;
-
-interface CustomerProfile extends DocumentData {
-  email?: string;
-  fullName?: string;
-  role?: string;
-}
 
 function money(amount: number) {
   return amount.toLocaleString("en-CA", {
@@ -49,7 +43,7 @@ export default function SalesOrdersPage() {
     "orders",
     pendingFilters,
   );
-  const customers = useFirestoreCollection<CustomerProfile>("users");
+  const customers = useFirestoreCollection<SalesCustomerProfile>("users");
   const products = useFirestoreCollection<ProductRecord>("products");
   const [selectedOrder, setSelectedOrder] =
     useState<CustomerOrderRecord & { id: string } | null>(null);
@@ -285,9 +279,6 @@ export default function SalesOrdersPage() {
 
       <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h2 className="text-lg font-semibold">Create an order for a customer</h2>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Use this for contractor, jobsite or bulk orders taken over the phone.
-        </p>
         <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={createOrder}>
           <label className="text-sm font-medium sm:col-span-2">
             Customer

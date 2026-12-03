@@ -7,7 +7,6 @@ const navigation: readonly WorkspaceNavigationItem[] = [
   { label: "Admin dashboard", href: "/admin", icon: "dashboard" },
   { label: "Users & access", href: "/admin/users", icon: "account" },
   { label: "Deliveries", href: "/admin/deliveries", icon: "truck" },
-  { label: "Driver route", href: "/driver", icon: "mapPin" },
   { label: "Vendors", href: "/admin/vendors", icon: "store" },
   { label: "Reports", href: "/admin/reports", icon: "orders" },
   { label: "Downloads", href: "/downloads", icon: "mobile" },

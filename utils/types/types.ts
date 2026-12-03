@@ -1,5 +1,6 @@
-import type { DocumentData } from "firebase/firestore";
+import type { DocumentData, Timestamp } from "firebase/firestore";
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 
 export type Identified<T> = T & { id: string };
 
@@ -35,6 +36,13 @@ export interface UserProfile {
   email: string;
 }
 
+export interface SignedInAccount {
+  role: UserRole;
+  fullName: string;
+  email: string;
+  profile: DocumentData;
+}
+
 export interface AccountRecord extends DocumentData {
   email?: string;
   fullName?: string;
@@ -52,6 +60,33 @@ export interface WorkflowNavigationItem {
   href: string;
   role: UserRole;
   icon: ReactNode;
+}
+
+export interface SiteHeaderProps {
+  /** Storefront pages centre the search box; workspaces leave the middle empty. */
+  children?: ReactNode;
+  /** First name shown in the greeting; omitted when the name is unknown. */
+  displayName?: string | null;
+  /** null while the session is still resolving. */
+  signedIn?: boolean | null;
+  variant?: "storefront" | "workspace";
+}
+
+export interface SiteNavItem {
+  label: string;
+  href: string;
+  icon?: ReactNode;
+  Icon?: LucideIcon;
+}
+
+export interface SiteNavProps {
+  items: readonly SiteNavItem[];
+  label: string;
+  variant?: "storefront" | "workspace";
+  /** Applied to the element that holds the links, e.g. to open a mobile menu. */
+  listClassName?: string;
+  listId?: string;
+  onNavigate?: () => void;
 }
 
 export interface ProductCardData {
@@ -141,6 +176,30 @@ export interface DriverDelivery {
   proofNote?: string;
 }
 
+export interface Coordinates {
+  lat: number;
+  lng: number;
+}
+
+export interface TrackingOptions {
+  deliveryId: string;
+  isActive: boolean;
+}
+
+export interface TrackingError {
+  deliveryId: string;
+  message: string;
+}
+
+export interface DeliveryRouteRequest {
+  deliveryId: string;
+  origin: Coordinates;
+}
+
+export interface CustomerDeliveryMapProps {
+  deliveryId: string;
+}
+
 export type DriverStatusFilter = "All stops" | DriverStopStatus;
 
 export interface DeliveryProofInput {
@@ -179,6 +238,12 @@ export interface CustomerProfile {
   city: string;
   province: string;
   postalCode: string;
+}
+
+export interface SalesCustomerProfile extends DocumentData {
+  email?: string;
+  fullName?: string;
+  role?: string;
 }
 
 export interface AdminProduct {
@@ -359,10 +424,91 @@ export interface YardData {
   }[];
 }
 
+export interface YardWorkOrderRecord {
+  id: string;
+  title: string;
+  status: "Queued" | "In progress" | "Completed";
+  quantity: number;
+  createdBy: string;
+  updatedAt?: string;
+}
+
+export interface HardwareTicket {
+  stock: string;
+  weight: string;
+  time: string;
+}
+
+export interface AddInventoryDialogProps {
+  products: ProductRecord[];
+  inventory: InventoryRecord[];
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+export type AddMode = "existing" | "new";
+
+export interface NewInventoryProduct {
+  sku: string;
+  name: string;
+  price: number;
+  dimensions: string;
+  location: YardLocation;
+  bay: string;
+  quantity: number;
+  minimum: number;
+  dryWeightPerUnitLbs?: number;
+  moisturePercent?: number;
+}
+
+export interface InventoryDetails {
+  dimensions: string;
+  location: YardLocation;
+  bay: string;
+  minimum: number;
+  dryWeightPerUnitLbs?: number;
+  moisturePercent?: number;
+}
+
+/** Moisture percentages use the dry-weight basis. All weights use one unit. */
+export interface WeightCalculationInput {
+  measuredWeight: number;
+  moistureContent: number;
+  targetMoistureContent: number;
+}
+
+export interface WeightCalculationResult {
+  dryWeight: number;
+  waterWeight: number;
+  adjustedWeight: number;
+}
+
+export type WeightUnit = "kg" | "lb";
+
+export interface NewWeightCalculation extends WeightCalculationInput {
+  productId: string;
+  bundleId?: string;
+  weightUnit: WeightUnit;
+}
+
+export interface WeightCalculationRecord
+  extends WeightCalculationInput,
+    WeightCalculationResult {
+  id: string;
+  productId: string;
+  bundleId?: string;
+  weightUnit: WeightUnit;
+  inputSource: "manual";
+  formulaVersion: "dry-basis-v1";
+  createdBy: string;
+  createdAt: Timestamp;
+}
+
 export interface ProductRecord {
   id: string;
   name: string;
   price: number;
+  /** Dry-basis moisture percentage; absent until configured by an administrator. */
   targetMoistureContent?: number;
 }
 

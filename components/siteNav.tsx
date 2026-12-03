@@ -2,26 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
-
-export interface SiteNavItem {
-  label: string;
-  href: string;
-  icon?: ReactNode;
-  Icon?: LucideIcon;
-}
-
-export interface SiteNavProps {
-  items: readonly SiteNavItem[];
-  label: string;
-  variant?: "storefront" | "workspace";
-  /** Applied to the element that holds the links, e.g. to open a mobile menu. */
-  listClassName?: string;
-  listId?: string;
-  onNavigate?: () => void;
-}
+import type { SiteNavProps } from "@/utils/types/types";
 
 function useCurrentHash() {
   const [hash, setHash] = useState("");

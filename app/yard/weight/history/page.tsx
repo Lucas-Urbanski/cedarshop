@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { YardHeading } from "@/components/yard/YardUI";
-import type { WeightCalculationRecord } from "@/utils/types/weightRecord";
+import type { WeightCalculationRecord } from "@/utils/types/types";
 import { getRecentWeightCalculations } from "@/utils/weightStorage";
 
 export default function WeightHistoryPage() {
@@ -53,13 +52,9 @@ export default function WeightHistoryPage() {
   return (
     <>
       <YardHeading title="Weight history">
-        <Link href="/yard/weight" className="yard-button secondary">Back to calculator</Link>
+        <button type="button" className="yard-button secondary" onClick={() => void load()} disabled={loading}>Refresh</button>
       </YardHeading>
       <section className="yard-panel p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="yard-muted">Estimates are informational. Use measured weight for handling and transportation.</p>
-          <button type="button" className="yard-button secondary" onClick={() => void load()} disabled={loading}>Refresh</button>
-        </div>
         {loading && <p role="status">Loading weight history…</p>}
         {error && <p role="alert" className="yard-form-error">{error}</p>}
         {!loading && !error && records.length === 0 && <p>No saved calculations yet.</p>}

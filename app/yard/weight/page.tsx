@@ -5,8 +5,11 @@ import Link from "next/link";
 
 import { YardHeading } from "@/components/yard/YardUI";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { ProductRecord } from "@/utils/types/business";
-import type { WeightCalculationResult, WeightUnit } from "@/utils/types/weight";
+import type {
+  ProductRecord,
+  WeightCalculationResult,
+  WeightUnit,
+} from "@/utils/types/types";
 import { calculateWeight } from "@/utils/weightCalculation";
 import { saveWeightCalculation } from "@/utils/weightStorage";
 

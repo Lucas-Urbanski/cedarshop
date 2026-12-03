@@ -8,7 +8,7 @@ import {
 } from "firebase/firestore";
 
 import { auth, db } from "@/utils/firebase";
-import type { UserRole } from "@/utils/types/types";
+import type { SignedInAccount, UserRole } from "@/utils/types/types";
 
 const userRoles: Record<string, UserRole> = {
   customer: "Customer",
@@ -37,13 +37,6 @@ export function getRoleHome(role: UserRole): string {
     case "Administrator":
       return "/admin";
   }
-}
-
-export interface SignedInAccount {
-  role: UserRole;
-  fullName: string;
-  email: string;
-  profile: DocumentData;
 }
 
 export function getUserDisplayName(user: User): string {

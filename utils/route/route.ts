@@ -1,10 +1,6 @@
 import { httpsCallable } from "firebase/functions";
 import { functions } from "@/utils/firebase";
-
-interface DeliveryRouteRequest {
-  deliveryId: string;
-  origin: { lng: number; lat: number };
-}
+import type { DeliveryRouteRequest } from "@/utils/types/types";
 
 export async function updateDeliveryRoute(input: DeliveryRouteRequest) {
   const updateRoute = httpsCallable<

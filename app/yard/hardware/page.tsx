@@ -4,19 +4,14 @@ import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useYard } from "@/components/yard/YardProvider";
 import { YardHeading } from "@/components/yard/YardUI";
-
-type Ticket = {
-  stock: string;
-  weight: string;
-  time: string;
-};
+import type { HardwareTicket } from "@/utils/types/types";
 
 export default function YardHardwarePage() {
   const { data } = useYard();
   const [stockId, setStockId] = useState("");
   const [reading, setReading] = useState("");
   const [error, setError] = useState("");
-  const [ticket, setTicket] = useState<Ticket | null>(null);
+  const [ticket, setTicket] = useState<HardwareTicket | null>(null);
 
   function prepareTicket(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
