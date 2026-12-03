@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ChangeEvent } from "react";
+import { useRef, useState, type FormEvent, type ChangeEvent } from "react";
 
 import { Camera, Plus, TriangleAlert } from "lucide-react";
 
@@ -12,6 +12,7 @@ import {
   EmptyState,
   shortDate,
 } from "@/components/yard/YardUI";
+import CameraCaptureDialog from "@/components/cameraCaptureDialog";
 
 import { auth } from "@/utils/firebase";
 import type { YardLoss } from "@/utils/types/types";
@@ -63,10 +64,12 @@ function newYardId(prefix: string) {
 
 export default function LossesPage() {
   const { data, update } = useYard();
+  const photoInput = useRef<HTMLInputElement>(null);
 
   const [creating, setCreating] = useState(false);
   const [photo, setPhoto] = useState("");
   const [reading, setReading] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [error, setError] = useState("");
   const [viewing, setViewing] = useState<YardLoss | null>(null);
   const [saving, setSaving] = useState(false);
@@ -75,22 +78,22 @@ export default function LossesPage() {
     setCreating(true);
     setPhoto("");
     setError("");
+    setCameraOpen(false);
   }
 
-  async function selectPhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  function closeReportForm() {
+    setCameraOpen(false);
+    setCreating(false);
+  }
 
+  async function processPhoto(file: File) {
     setPhoto("");
     setError("");
-
-    if (!file) return;
 
     const supportedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!supportedTypes.includes(file.type) || file.size > 1500000) {
       setError("Choose a JPG, PNG or WebP photo smaller than 1.5 MB.");
-      event.target.value = "";
       return;
     }
 
@@ -108,6 +111,17 @@ export default function LossesPage() {
     } finally {
       setReading(false);
     }
+  }
+
+  function selectPhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void processPhoto(file);
+  }
+
+  function takePhoto() {
+    setError("");
+    setCameraOpen(true);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -164,6 +178,7 @@ export default function LossesPage() {
 
       if (saved) {
         setCreating(false);
+        setCameraOpen(false);
         setPhoto("");
       } else {
         setError("Save failed. Check your connection and try again.");
@@ -270,7 +285,7 @@ export default function LossesPage() {
       </section>
 
       {creating && (
-        <YardDialog title="New loss report" onClose={() => setCreating(false)}>
+        <YardDialog title="New loss report" onClose={closeReportForm}>
           <form className="yard-form" onSubmit={save}>
             <label>
               Lumber product
@@ -315,20 +330,41 @@ export default function LossesPage() {
               />
             </label>
 
-            <label className="yard-photo-input">
-              <Camera size={24} />
-              Take or attach a photo (optional)
+            <div className="yard-photo-input">
+              <div className="yard-photo-input-title">
+                <Camera size={24} aria-hidden="true" />
+                <span>Photo (optional)</span>
+              </div>
+              <div className="yard-photo-actions">
+                <button
+                  type="button"
+                  className="yard-button secondary"
+                  onClick={takePhoto}
+                  disabled={reading || saving}
+                >
+                  Take photo
+                </button>
+                <button
+                  type="button"
+                  className="yard-button secondary"
+                  onClick={() => photoInput.current?.click()}
+                  disabled={reading || saving}
+                >
+                  Choose existing photo
+                </button>
+              </div>
               <input
+                ref={photoInput}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                capture="environment"
                 onChange={selectPhoto}
+                hidden
               />
               <small>
-                JPG, PNG or WebP · up to 1.5 MB input · saved compressed in
-                Firestore
+                Captured photos open the share sheet or download to this device.
+                Existing photos are saved compressed in Firestore.
               </small>
-            </label>
+            </div>
 
             {photo && (
               <div>
@@ -360,7 +396,7 @@ export default function LossesPage() {
               <button
                 type="button"
                 className="yard-button secondary"
-                onClick={() => setCreating(false)}
+                onClick={closeReportForm}
               >
                 Cancel
               </button>
@@ -375,6 +411,13 @@ export default function LossesPage() {
             </div>
           </form>
         </YardDialog>
+      )}
+
+      {cameraOpen && (
+        <CameraCaptureDialog
+          onCapture={(file) => void processPhoto(file)}
+          onClose={() => setCameraOpen(false)}
+        />
       )}
 
       {viewing && (

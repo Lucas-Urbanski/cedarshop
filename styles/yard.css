@@ -454,15 +454,30 @@
 :root[data-theme="light"] .yard-form-error { color: #a53020; }
 
 .yard-photo-input {
+  display: grid;
+  gap: 12px;
   padding: 20px;
   border: 1px dashed var(--border-hover);
   border-radius: 8px;
   color: var(--text-secondary);
 }
 
-.yard-photo-input input { font-size: 11px; }
+.yard-photo-input-title,
+.yard-photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
-.yard-photo-input small { color: var(--text-muted); font-weight: 400; }
+.yard-photo-actions {
+  flex-wrap: wrap;
+}
+
+.yard-photo-input small {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
 
 .yard-photo-preview {
   display: block;

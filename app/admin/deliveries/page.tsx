@@ -284,14 +284,7 @@ export default function AdminDeliveriesPage() {
             {unscheduledOrders.length} to schedule
           </span>
         </div>
-
-        {!drivers.loading && drivers.items.length === 0 && (
-          <p className="mb-4 text-sm text-[var(--warning)]">
-            No driver accounts were found. Assign the Driver role to a user
-            before scheduling deliveries.
-          </p>
-        )}
-
+        
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-[var(--text-muted)]">

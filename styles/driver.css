@@ -1405,6 +1405,20 @@
   cursor: pointer;
 }
 
+.driver-proof-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.driver-proof-photo-actions-capture {
+  display: grid;
+}
+
+.driver-proof-photo-actions-capture .driver-proof-capture {
+  width: 100%;
+}
+
 .driver-proof-capture svg {
   color: var(--accent);
 }

@@ -7,10 +7,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // =========================================================================
-    // 1. AUTHENTICATION & ROLE HELPERS
-    // =========================================================================
 
+    // 1. AUTHENTICATION & ROLE HELPERS
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -29,7 +27,7 @@ service cloud.firestore {
       return signedIn() && exists(profilePath());
     }
 
-    // Roles are stored lowercase by the app; capitalised values are kept for
+    // Roles are stored lowercase by the app; capitalized values are kept for
     // backwards compatibility with earlier accounts.
     function hasRole(role, legacyRole) {
       return profileExists()
@@ -66,10 +64,8 @@ service cloud.firestore {
       return isAdmin() || isFloorStaff();
     }
 
-    // =========================================================================
-    // 2. SHARED FIELD & VALIDATION HELPERS
-    // =========================================================================
 
+    // 2. SHARED FIELD & VALIDATION HELPERS
     function changesOnly(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
@@ -247,10 +243,7 @@ service cloud.firestore {
             && data.reviewedAt is timestamp));
     }
 
-    // =========================================================================
     // 3. USERS (AUTH, AUTHORIZATION & PAYMENT CREDENTIALS)
-    // =========================================================================
-
     match /users/{userId} {
       function paymentCredentialsValid() {
         let data = request.resource.data;
@@ -346,10 +339,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // =========================================================================
     // 4. PRODUCTS & INVENTORY (CATALOG & GENERATED SKUS)
-    // =========================================================================
-
     match /products/{sku} {
       allow get, list: if true;
 
@@ -483,10 +473,8 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // =========================================================================
-    // 5. VENDORS (WOOD SUPPLIERS)
-    // =========================================================================
 
+    // 5. VENDORS (WOOD SUPPLIERS)
     match /vendors/{vendorId} {
       function vendorIsValid() {
         let data = request.resource.data;
@@ -525,10 +513,8 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // =========================================================================
-    // 6. ORDERS & DELIVERIES (PENDING QUEUES)
-    // =========================================================================
 
+    // 6. ORDERS & DELIVERIES (PENDING QUEUES)
     // A new order is always an unpriced request; only pricing sets a total.
     function orderDraftIsValid() {
       let data = request.resource.data;
@@ -780,10 +766,8 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // =========================================================================
-    // 8. DEFAULT DENY
-    // =========================================================================
 
+    // 8. DEFAULT DENY
     match /{document=**} {
       allow read, write: if false;
     }

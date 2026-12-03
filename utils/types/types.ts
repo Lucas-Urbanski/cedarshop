@@ -89,6 +89,11 @@ export interface SiteNavProps {
   onNavigate?: () => void;
 }
 
+export interface CameraCaptureDialogProps {
+  onCapture: (file: File) => void;
+  onClose: () => void;
+}
+
 export interface ProductCardData {
   name: string;
   sku: string;
