@@ -170,6 +170,7 @@ service cloud.firestore {
           'bay',
           'quantity',
           'minimum',
+          'reserved',
           'species',
           'grade',
           'unit',
@@ -187,6 +188,9 @@ service cloud.firestore {
         && optionalText(data, 'bay', 24)
         && data.location in ['Outdoor yard', 'Warehouse', 'Kiln']
         && wholeNumber(data.quantity, 0, 1000000)
+        && (!data.keys().hasAny(['reserved'])
+          || (wholeNumber(data.reserved, 0, 1000000)
+            && data.reserved <= data.quantity))
         && (!data.keys().hasAny(['minimum'])
           || wholeNumber(data.minimum, 0, 1000000))
         && optionalText(data, 'species', 80)
@@ -372,12 +376,19 @@ service cloud.firestore {
         || ((isFloorStaff() || isSalesStaff())
           && changesOnly([
             'quantity',
+            'reserved',
             'location',
             'name',
             'dryWeightPerUnitLbs',
             'moisturePercent'
           ])
-          && stockShapeIsValid(sku));
+          && stockShapeIsValid(sku))
+        // A driver may only draw stock down when their own delivery completes.
+        || (isDriver()
+          && changesOnly(['quantity', 'reserved'])
+          && stockShapeIsValid(sku)
+          && request.resource.data.quantity <= resource.data.quantity
+          && request.resource.data.reserved <= resource.data.reserved);
 
       allow delete: if isAdmin();
     }

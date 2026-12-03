@@ -622,7 +622,33 @@ export default function DriverDashboardPage() {
         ? await transaction.get(orderReference)
         : null;
 
+      const delivery = snapshot.data();
+      const sku = typeof delivery.sku === "string" ? delivery.sku : "";
+      const pieces =
+        orderStatus === "Delivered" && Array.isArray(delivery.items)
+          ? delivery.items.reduce(
+              (total: number, item: { quantity?: number; unit?: string }) =>
+                (item.unit ?? "pieces") === "pieces"
+                  ? total + (Number(item.quantity) || 0)
+                  : total,
+              0,
+            )
+          : 0;
+      // Read the stock before any write; Firestore transactions require it.
+      const stockReference = sku ? doc(db, "inventory", sku) : null;
+      const stockSnapshot = stockReference
+        ? await transaction.get(stockReference)
+        : null;
+
       transaction.update(reference, deliveryChanges);
+
+      if (stockReference && stockSnapshot?.exists() && pieces > 0) {
+        const stock = stockSnapshot.data();
+        transaction.update(stockReference, {
+          quantity: Math.max(0, Number(stock.quantity ?? 0) - pieces),
+          reserved: Math.max(0, Number(stock.reserved ?? 0) - pieces),
+        });
+      }
 
       if (
         orderReference &&

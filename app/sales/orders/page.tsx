@@ -11,7 +11,10 @@ import {
 } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { CustomerOrderRecord } from "@/utils/types/types";
+import type {
+  CustomerOrderRecord,
+  ProductRecord,
+} from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 
 const GST_RATE = 0.05;
@@ -47,6 +50,7 @@ export default function SalesOrdersPage() {
     pendingFilters,
   );
   const customers = useFirestoreCollection<CustomerProfile>("users");
+  const products = useFirestoreCollection<ProductRecord>("products");
   const [selectedOrder, setSelectedOrder] =
     useState<CustomerOrderRecord & { id: string } | null>(null);
   const [subtotalInput, setSubtotalInput] = useState("");
@@ -54,6 +58,8 @@ export default function SalesOrdersPage() {
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState("");
   const [createError, setCreateError] = useState("");
+  const [orderSku, setOrderSku] = useState("");
+  const [orderItems, setOrderItems] = useState("");
   const customerOptions = useMemo(
     () =>
       customers.items.filter(
@@ -120,6 +126,35 @@ export default function SalesOrdersPage() {
           throw new Error("This order is no longer awaiting pricing.");
         }
 
+        // Pricing promises stock to the customer, so reserve it here; the
+        // driver's delivery then draws the pieces down.
+        const { sku, quantity, unit } = snapshot.data();
+        if (
+          typeof sku === "string" &&
+          sku &&
+          unit === "pieces" &&
+          Number.isSafeInteger(quantity) &&
+          quantity > 0
+        ) {
+          const stockRef = doc(db, "inventory", sku);
+          const stockSnapshot = await transaction.get(stockRef);
+
+          if (stockSnapshot.exists()) {
+            const stock = stockSnapshot.data();
+            const onHand = Number(stock.quantity ?? 0);
+            const reserved = Number(stock.reserved ?? 0);
+            const available = onHand - reserved;
+
+            if (available < quantity) {
+              throw new Error(
+                `Only ${available} unreserved ${available === 1 ? "piece" : "pieces"} of ${stock.name ?? sku} on hand.`,
+              );
+            }
+
+            transaction.update(stockRef, { reserved: reserved + quantity });
+          }
+        }
+
         transaction.update(orderRef, {
           subtotal: safeSubtotal,
           tax: safeTax,
@@ -170,6 +205,7 @@ export default function SalesOrdersPage() {
     const form = event.currentTarget;
     const values = new FormData(form);
     const customerUid = String(values.get("customerUid") ?? "").trim();
+    const sku = String(values.get("sku") ?? "").trim();
     const items = String(values.get("items") ?? "").trim();
     const quantity = Number(values.get("quantity"));
     const unit = String(values.get("unit") ?? "pieces").trim();
@@ -218,12 +254,15 @@ export default function SalesOrdersPage() {
         total: 0,
         status: "Pending",
         createdAt: new Date().toISOString(),
+        ...(sku ? { sku } : {}),
       });
 
       setCreateMessage(
         `Order created for ${customerById.get(customerUid)?.fullName || "the customer"}.`,
       );
       form.reset();
+      setOrderSku("");
+      setOrderItems("");
     } catch (error) {
       console.error("Could not create the order.", error);
       setCreateError(
@@ -267,12 +306,35 @@ export default function SalesOrdersPage() {
             </select>
           </label>
           <label className="text-sm font-medium">
+            Catalogue product
+            <select
+              name="sku"
+              value={orderSku}
+              onChange={(event) => {
+                const sku = event.target.value;
+                setOrderSku(sku);
+                const product = products.items.find((item) => item.id === sku);
+                if (product) setOrderItems(product.name);
+              }}
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
+            >
+              <option value="">Not from the catalogue</option>
+              {products.items.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium">
             Items
             <input
               name="items"
               required
               maxLength={1000}
               placeholder="Cedar 2x4 — 8 ft"
+              value={orderItems}
+              onChange={(event) => setOrderItems(event.target.value)}
               className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
             />
           </label>

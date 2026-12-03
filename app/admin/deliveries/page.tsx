@@ -211,6 +211,9 @@ export default function AdminDeliveriesPage() {
           status: "Ready",
           items,
           customerUid: current.customerUid,
+          ...(typeof current.sku === "string" && current.sku
+            ? { sku: current.sku }
+            : {}),
           driverUid: form.driverUid,
           driverName: driverName(form.driverUid),
           deliveryDate: form.deliveryDate,

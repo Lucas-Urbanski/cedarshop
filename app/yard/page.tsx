@@ -286,6 +286,9 @@ export default function InventoryPage() {
                   <td>
                     <strong>{item.quantity}</strong>
                     <small>Min. {item.minimum}</small>
+                    {item.reserved ? (
+                      <small>{item.reserved} reserved for orders</small>
+                    ) : null}
                     <small>{estimatedWeightLabel(item)}</small>
                   </td>
 

@@ -330,6 +330,8 @@ export interface YardStock {
   bay: string;
   quantity: number;
   minimum: number;
+  /** Pieces promised to orders that have been priced but not delivered. */
+  reserved?: number;
   dryWeightPerUnitLbs?: number;
   moisturePercent?: number;
 }
@@ -395,6 +397,8 @@ export interface CustomerOrderRecord extends Order {
   notes: string;
   createdAt: string;
   deliveryId?: string;
+  /** Catalogue product the request is for, when one was chosen. */
+  sku?: string;
 }
 
 export interface DeliveryRecord extends DriverDelivery {
@@ -405,6 +409,8 @@ export interface DeliveryRecord extends DriverDelivery {
   itemsSummary: string;
   trackingNote: string;
   isDemo?: boolean;
+  /** Carried from the order so delivery can move the stock counts. */
+  sku?: string;
 }
 
 export interface YardLossRecord extends YardLoss {
