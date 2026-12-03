@@ -1,7 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { doc, runTransaction, where, type DocumentData } from "firebase/firestore";
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  addDoc,
+  collection,
+  doc,
+  runTransaction,
+  where,
+  type DocumentData,
+} from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { CustomerOrderRecord } from "@/utils/types/types";
@@ -12,6 +19,7 @@ const GST_RATE = 0.05;
 interface CustomerProfile extends DocumentData {
   email?: string;
   fullName?: string;
+  role?: string;
 }
 
 function money(amount: number) {
@@ -43,6 +51,16 @@ export default function SalesOrdersPage() {
     useState<CustomerOrderRecord & { id: string } | null>(null);
   const [subtotalInput, setSubtotalInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createMessage, setCreateMessage] = useState("");
+  const [createError, setCreateError] = useState("");
+  const customerOptions = useMemo(
+    () =>
+      customers.items.filter(
+        (customer) => (customer.role ?? "customer").toLowerCase() === "customer",
+      ),
+    [customers.items],
+  );
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [emailDraft, setEmailDraft] = useState("");
@@ -145,6 +163,79 @@ export default function SalesOrdersPage() {
     }
   }
 
+  // Staff take bulk and jobsite orders by phone, so they create the record on
+  // the customer's behalf; it lands in the same pending queue as a web order.
+  async function createOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const customerUid = String(values.get("customerUid") ?? "").trim();
+    const items = String(values.get("items") ?? "").trim();
+    const quantity = Number(values.get("quantity"));
+    const unit = String(values.get("unit") ?? "pieces").trim();
+    const deliveryAddress = String(values.get("deliveryAddress") ?? "").trim();
+    const deliveryDate = String(values.get("deliveryDate") ?? "").trim();
+
+    setCreateError("");
+    setCreateMessage("");
+
+    if (!customerUid) {
+      setCreateError("Choose the customer this order belongs to.");
+      return;
+    }
+    if (!items) {
+      setCreateError("Describe the lumber being ordered.");
+      return;
+    }
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1_000_000) {
+      setCreateError("Enter a whole quantity between 1 and 1,000,000.");
+      return;
+    }
+    if (!deliveryAddress) {
+      setCreateError("Enter the delivery address.");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const today = new Date();
+      const date = new Date(today.getTime() - today.getTimezoneOffset() * 60_000)
+        .toISOString()
+        .slice(0, 10);
+
+      await addDoc(collection(db, "orders"), {
+        customerUid,
+        date,
+        productType: items,
+        dimensions: "",
+        items,
+        quantity,
+        unit,
+        deliveryDate,
+        deliveryAddress,
+        notes: "Created by sales staff",
+        requestType: "Order",
+        total: 0,
+        status: "Pending",
+        createdAt: new Date().toISOString(),
+      });
+
+      setCreateMessage(
+        `Order created for ${customerById.get(customerUid)?.fullName || "the customer"}.`,
+      );
+      form.reset();
+    } catch (error) {
+      console.error("Could not create the order.", error);
+      setCreateError(
+        error instanceof Error
+          ? error.message
+          : "The order could not be created.",
+      );
+    } finally {
+      setCreating(false);
+    }
+  }
+
   return (
     <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
       <header>
@@ -152,6 +243,95 @@ export default function SalesOrdersPage() {
           Pending orders & quotes
         </h1>
       </header>
+
+      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+        <h2 className="text-lg font-semibold">Create an order for a customer</h2>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          Use this for contractor, jobsite or bulk orders taken over the phone.
+        </p>
+        <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={createOrder}>
+          <label className="text-sm font-medium sm:col-span-2">
+            Customer
+            <select
+              name="customerUid"
+              required
+              defaultValue=""
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
+            >
+              <option value="">Select a customer...</option>
+              {customerOptions.map((customer) => (
+                <option key={customer.id} value={customer.id}>
+                  {customer.fullName || customer.email || customer.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium">
+            Items
+            <input
+              name="items"
+              required
+              maxLength={1000}
+              placeholder="Cedar 2x4 — 8 ft"
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
+            />
+          </label>
+          <label className="text-sm font-medium">
+            Quantity
+            <input
+              name="quantity"
+              type="number"
+              min={1}
+              max={1000000}
+              step={1}
+              required
+              defaultValue={1}
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
+            />
+          </label>
+          <label className="text-sm font-medium">
+            Unit
+            <select
+              name="unit"
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
+            >
+              <option value="pieces">pieces</option>
+              <option value="board feet">board feet</option>
+              <option value="linear feet">linear feet</option>
+            </select>
+          </label>
+          <label className="text-sm font-medium">
+            Delivery date
+            <input
+              name="deliveryDate"
+              type="date"
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
+            />
+          </label>
+          <label className="text-sm font-medium sm:col-span-2">
+            Delivery address
+            <input
+              name="deliveryAddress"
+              required
+              maxLength={300}
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
+            />
+          </label>
+          <div className="flex items-center gap-3 sm:col-span-2">
+            <button
+              type="submit"
+              disabled={creating}
+              className="rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {creating ? "Creating..." : "Create order"}
+            </button>
+            {createMessage && <p role="status" className="text-sm">{createMessage}</p>}
+            {createError && (
+              <p role="alert" className="text-sm text-[var(--danger)]">{createError}</p>
+            )}
+          </div>
+        </form>
+      </section>
 
       {loadError && <p role="alert">{loadError}</p>}
       {message && <p role="status">{message}</p>}

@@ -51,10 +51,10 @@ export default function SiteHeader({
     <div className={storefront ? "headerActions" : "workspace-top-actions"}>
       {signedIn === false ? (
         <>
-          <Link href="/auth/login" className="headerButton">
+          <Link href="/auth/login" className="button buttonSettings">
             Sign In
           </Link>
-          <Link href="/auth/signup" className="headerButton headerButtonPrimary">
+          <Link href="/auth/signup" className="button buttonPrimary">
             Sign Up
           </Link>
         </>
@@ -79,7 +79,7 @@ export default function SiteHeader({
           {isSettingsPage ? (
             <button
               type="button"
-              className={storefront ? "headerButton" : "workspace-back-button"}
+              className={storefront ? "button buttonSettings" : "workspace-back-button"}
               onClick={() => router.back()}
             >
               Back
@@ -87,13 +87,13 @@ export default function SiteHeader({
           ) : (
             <Link
               href="/settings"
-              className={storefront ? "headerButton" : "workspace-theme-button"}
+              className={storefront ? "button buttonSettings" : "workspace-theme-button"}
             >
               Settings
             </Link>
           )}
           <LogoutButton
-            className={storefront ? "headerButton" : "workspace-top-logout"}
+            className={storefront ? "button buttonSettings" : "workspace-top-logout"}
           />
         </>
       ) : null}

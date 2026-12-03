@@ -463,6 +463,12 @@
   gap: clamp(0.75rem, 2vw, 1.75rem);
 }
 
+.headerBrand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
 .storeHeader .headerLogo {
   width: clamp(4.5rem, 7vw, 6.25rem);
   filter: drop-shadow(0 0.25rem 0.5rem rgb(0 0 0 / 20%));

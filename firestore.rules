@@ -518,21 +518,34 @@ service cloud.firestore {
     // 6. ORDERS & DELIVERIES (PENDING QUEUES)
     // =========================================================================
 
+    // A new order is always an unpriced request; only pricing sets a total.
+    function orderDraftIsValid() {
+      let data = request.resource.data;
+      return data.quantity is int
+        && data.quantity > 0
+        && data.quantity <= 1000000
+        && data.items is string
+        && data.items.size() > 0
+        && data.items.size() <= 1000
+        && data.deliveryAddress is string
+        && data.deliveryAddress.size() > 0
+        && data.deliveryAddress.size() <= 300;
+    }
+
     match /orders/{orderId} {
       allow get, list: if isAdmin()
         || isSalesStaff()
         || customerOwns();
-      allow create: if isCustomer()
-        && request.resource.data.customerUid == request.auth.uid
+      // Customers create their own requests; sales staff and administrators
+      // also create them for phone, jobsite and bulk orders.
+      allow create: if (request.resource.data.customerUid == request.auth.uid
+          || isSalesStaff()
+          || isAdmin())
         && request.resource.data.status == 'Pending'
         && request.resource.data.total == 0
-        && request.resource.data.quantity is int
-        && request.resource.data.quantity > 0
-        && request.resource.data.quantity <= 1000000
-        && request.resource.data.items is string
+        && orderDraftIsValid()
         && (!request.resource.data.keys().hasAny(['requestType'])
-          || request.resource.data.requestType in ['Order', 'Quote'])
-        && request.resource.data.deliveryAddress is string;
+          || request.resource.data.requestType in ['Order', 'Quote']);
       allow update: if isAdmin()
         || (isSalesStaff()
           && resource.data.status == 'Pending'

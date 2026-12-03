@@ -45,6 +45,7 @@ import {
   compressProofPhoto,
   formatDeliveryTime,
 } from "@/utils/deliveryProof";
+import { loadSignedInAccount } from "@/utils/userProfile";
 
 function describeUpdateError(error: unknown, fallback: string) {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -476,6 +477,28 @@ export default function DriverDashboardPage() {
   const [todayLabel, setTodayLabel] = useState("");
   const driverName = useAuthDisplayName("Driver");
   const userId = auth.currentUser?.uid ?? "";
+  // Administrators run the whole workflow, so they see every route for today
+  // rather than only the stops assigned to their own account.
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) return;
+
+    let active = true;
+    loadSignedInAccount(user)
+      .then(({ role }) => {
+        if (active) setIsAdmin(role === "Administrator");
+      })
+      .catch((error: unknown) => {
+        console.error("Could not determine the account role.", error);
+        if (active) setIsAdmin(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -499,11 +522,14 @@ export default function DriverDashboardPage() {
   }, []);
 
   const assignedFilters = useMemo(
-    () => [
-      where("driverUid", "==", userId),
-      where("deliveryDate", "==", today),
-    ],
-    [today, userId],
+    () =>
+      isAdmin
+        ? [where("deliveryDate", "==", today)]
+        : [
+            where("driverUid", "==", userId),
+            where("deliveryDate", "==", today),
+          ],
+    [isAdmin, today, userId],
   );
   const demoFilters = useMemo(
     () => [where("isDemo", "==", true), where("deliveryDate", "==", today)],
@@ -512,12 +538,12 @@ export default function DriverDashboardPage() {
   const assigned = useFirestoreCollection<DeliveryRecord>(
     "deliveries",
     assignedFilters,
-    !!userId && !!today,
+    !!userId && !!today && isAdmin !== null,
   );
   const demo = useFirestoreCollection<DeliveryRecord>(
     "deliveries",
     demoFilters,
-    !!userId && !!today,
+    !!userId && !!today && isAdmin !== null,
   );
   const route = useMemo(() => {
     const records = new Map<string, DeliveryRecord>();
