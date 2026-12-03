@@ -1294,3 +1294,21 @@
 @media (max-width: 600px) {
   .yard-header-logo { width: 76px; }
 }
+
+#yard-print-ticket {
+  display: none;
+}
+
+@media print {
+  body:has(> #yard-print-ticket) > :not(#yard-print-ticket) {
+    display: none !important;
+  }
+
+  #yard-print-ticket {
+    display: block;
+    color: black;
+    background: white;
+    font: 12pt monospace;
+    overflow-wrap: anywhere;
+  }
+}
