@@ -5,7 +5,9 @@
   min-height: 100vh;
   background: var(--page-bg);
   color: var(--text-primary);
-}.workspace-skip{
+}
+
+.workspace-skip {
   position: fixed;
   z-index: 50;
   top: 0.75rem;
@@ -15,9 +17,13 @@
   border-radius: 0.4rem;
   background: var(--surface);
   color: var(--text-primary);
-}.workspace-skip:focus{
+}
+
+.workspace-skip:focus {
   transform: translateY(0);
-}.workspace-sidebar{
+}
+
+.workspace-sidebar {
   position: fixed;
   z-index: 10;
   inset: 0 auto 0 0;
@@ -31,25 +37,35 @@
     radial-gradient(ellipse at 10% 55%, #2f67501a, transparent 47%),
     linear-gradient(165deg, #17392f 0%, #102b25 46%, #0c211d 100%);
   color: #edf6ef;
-}.workspace-header-brand, .driver-header-brand{
+}
+
+.workspace-header-brand, .driver-header-brand {
   display: inline-flex;
   flex: none;
   align-items: center;
   border-radius: 0.25rem;
-}.workspace-header-logo, .driver-header-logo{
+}
+
+.workspace-header-logo, .driver-header-logo {
   display: block;
   width: 100px;
   height: auto;
   object-fit: contain;
   filter: drop-shadow(0 0.25rem 0.5rem rgb(0 0 0 / 20%));
-}.workspace-sidebar-profile-copy{
+}
+
+.workspace-sidebar-profile-copy {
   display: grid;
   min-width: 0;
   gap: 4px;
-}.workspace-nav{
+}
+
+.workspace-nav {
   display: grid;
   gap: 6px;
-}.workspace-nav a{
+}
+
+.workspace-nav a {
   position: relative;
   display: flex;
   min-height: 54px;
@@ -64,22 +80,30 @@
     border-color 160ms ease,
     color 160ms ease,
     transform 160ms ease;
-}.workspace-nav a:hover{
+}
+
+.workspace-nav a:hover {
   transform: translateX(2px);
   border-color: #ffffff0d;
   background: #ffffff0b;
   color: #ffffff;
-}.workspace-nav a.active{
+}
+
+.workspace-nav a.active {
   border-color: #d6b66f40;
   background: linear-gradient(105deg, #d6b66f1c, #ffffff09 80%);
   color: #fff;
   box-shadow:
     inset 3px 0 var(--workspace-gold),
     0 5px 18px #071a1524;
-}.workspace-nav a:focus-visible, .workspace-logout:focus-visible{
+}
+
+.workspace-nav a:focus-visible, .workspace-logout:focus-visible {
   outline: 2px solid var(--workspace-gold);
   outline-offset: 3px;
-}.workspace-nav-icon{
+}
+
+.workspace-nav-icon {
   display: grid;
   width: 36px;
   height: 36px;
@@ -89,23 +113,33 @@
   border-radius: 10px;
   background: #ffffff08;
   color: #b8cdbf;
-}.workspace-nav a.active .workspace-nav-icon{
+}
+
+.workspace-nav a.active .workspace-nav-icon {
   border-color: #d6b66f55;
   background: #d6b66f1c;
   color: var(--workspace-gold);
-}.workspace-nav-label{
+}
+
+.workspace-nav-label {
   min-width: 0;
   font-size: 12px;
   font-weight: 700;
-}.workspace-nav-chevron{
+}
+
+.workspace-nav-chevron {
   margin-left: auto;
   color: var(--workspace-gold);
-}.workspace-sidebar-bottom{
+}
+
+.workspace-sidebar-bottom {
   display: grid;
   gap: 9px;
   margin-top: auto;
   padding-top: 16px;
-}.workspace-sidebar-profile{
+}
+
+.workspace-sidebar-profile {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -114,7 +148,9 @@
   border: 1px solid #ffffff14;
   border-radius: 12px;
   background: #ffffff08;
-}.workspace-avatar{
+}
+
+.workspace-avatar {
   display: grid;
   width: 35px;
   height: 35px;
@@ -126,18 +162,26 @@
   color: #f0d99e;
   font-size: 11px;
   font-weight: 700;
-}.workspace-sidebar-profile-copy{
+}
+
+.workspace-sidebar-profile-copy {
   flex: 1;
-}.workspace-sidebar-profile-copy strong{
+}
+
+.workspace-sidebar-profile-copy strong {
   overflow: hidden;
   color: #f2f5ef;
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}.workspace-sidebar-profile-copy small{
+}
+
+.workspace-sidebar-profile-copy small {
   color: #9eb4a7;
   font-size: 9px;
-}.workspace-logout{
+}
+
+.workspace-logout {
   display: flex;
   min-height: 39px;
   align-items: center;
@@ -153,17 +197,23 @@
   transition:
     background 160ms ease,
     color 160ms ease;
-}.workspace-logout:hover{
+}
+
+.workspace-logout:hover {
   background: #ffffff0a;
   color: #fff;
-}.workspace-body{
+}
+
+.workspace-body {
   display: flex;
   width: calc(100% - var(--workspace-sidebar-width));
   min-width: 0;
   min-height: 100vh;
   flex-direction: column;
   margin-left: var(--workspace-sidebar-width);
-}.workspace-topbar{
+}
+
+.workspace-topbar {
   display: flex;
   min-height: 76px;
   align-items: center;
@@ -172,19 +222,31 @@
   padding: 0 36px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
-}.workspace-top-actions, .workspace-topbar-heading{
+}
+
+.workspace-top-actions, .workspace-topbar-heading {
   display: flex;
   align-items: center;
-}.workspace-topbar-heading{
+}
+
+.workspace-topbar-heading {
   min-width: 0;
   gap: 1rem;
-}.workspace-header-brand{
+}
+
+.workspace-header-brand {
   display: inline-flex;
-}.workspace-top-actions{
+}
+
+.workspace-top-actions {
   gap: 14px;
-}.workspace-top-logout{
+}
+
+.workspace-top-logout {
   display: none;
-}.workspace-user-name{
+}
+
+.workspace-user-name {
   display: inline-block;
   color: var(--accent);
   font-family: Georgia, "Times New Roman", serif;
@@ -197,11 +259,15 @@
     color 160ms ease,
     transform 160ms ease,
     text-shadow 160ms ease;
-}.workspace-user-name:hover{
+}
+
+.workspace-user-name:hover {
   transform: translateY(-1px);
   color: var(--highlight);
   text-shadow: 0 3px 12px color-mix(in srgb, var(--highlight) 25%, transparent);
-}.workspace-theme-button, .workspace-back-button{
+}
+
+.workspace-theme-button, .workspace-back-button {
   display: inline-flex;
   min-width: 40px;
   min-height: 40px;
@@ -220,32 +286,44 @@
     border-color 160ms ease,
     color 160ms ease,
     transform 160ms ease;
-}.workspace-top-logout:hover, .workspace-theme-button:hover, .workspace-back-button:hover{
+}
+
+.workspace-top-logout:hover, .workspace-theme-button:hover, .workspace-back-button:hover {
   transform: translateY(-1px);
   border-color: var(--border-hover);
   background: var(--surface-raised);
   color: var(--text-primary);
-}.workspace-main{
+}
+
+.workspace-main {
   flex: 1;
   width: min(100%, 1510px);
   margin: 0 auto;
   padding: 26px 36px 0;
-}.workspace-page{
+}
+
+.workspace-page {
   width: 100%;
   min-width: 0;
   margin: 0 auto;
   color: var(--text-primary);
-}.workspace-main.portalMain{
+}
+
+.workspace-main.portalMain {
   width: 100%;
   max-width: none;
   padding: 0;
-}.workspace-app.portalTheme .min-h-screen{
+}
+
+.workspace-app.portalTheme .min-h-screen {
   min-height: auto;
 }
 
 @media (max-width: 760px) {.workspace-app{
     display: block;
-  }.workspace-sidebar{
+  }
+
+.workspace-sidebar {
     position: fixed;
     z-index: 40;
     inset: auto 0 0;
@@ -260,9 +338,13 @@
     border-right: 0;
     background: linear-gradient(180deg, #17392ff2 0%, #0c211dfc 100%);
     box-shadow: 0 -8px 28px rgb(0 0 0 / 18%);
-  }.workspace-sidebar-bottom{
+  }
+
+.workspace-sidebar-bottom {
     display: none;
-  }.workspace-nav{
+  }
+
+.workspace-nav {
     display: flex;
     width: min(100%, 900px);
     justify-content: flex-start;
@@ -271,13 +353,19 @@
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
     scrollbar-color: #d6b66f80 transparent;
-  }.workspace-nav::-webkit-scrollbar{
+  }
+
+.workspace-nav::-webkit-scrollbar {
     display: block;
     height: 3px;
-  }.workspace-nav::-webkit-scrollbar-thumb{
+  }
+
+.workspace-nav::-webkit-scrollbar-thumb {
     border-radius: 3px;
     background: #d6b66f80;
-  }.workspace-nav a{
+  }
+
+.workspace-nav a {
     min-width: 0;
     min-height: 58px;
     flex: 1 0 88px;
@@ -287,52 +375,80 @@
     padding: 4px 3px;
     border-radius: 10px;
     text-align: center;
-  }.workspace-nav a:hover{
+  }
+
+.workspace-nav a:hover {
     transform: translateY(-2px);
-  }.workspace-nav a.active{
+  }
+
+.workspace-nav a.active {
     box-shadow: inset 0 -2px var(--workspace-gold);
-  }.workspace-nav-icon{
+  }
+
+.workspace-nav-icon {
     width: 27px;
     height: 27px;
     border: 0;
     background: transparent;
-  }.workspace-nav-label{
+  }
+
+.workspace-nav-label {
     overflow: visible;
     width: 100%;
     font-size: 10px;
     line-height: 1.2;
     white-space: normal;
     overflow-wrap: anywhere;
-  }.workspace-nav-chevron{
+  }
+
+.workspace-nav-chevron {
     display: none;
-  }.workspace-body{
+  }
+
+.workspace-body {
     width: 100%;
     margin: 0;
-  }.workspace-topbar{
+  }
+
+.workspace-topbar {
     min-height: 72px;
     gap: 8px;
     padding: 0 14px;
-  }.workspace-topbar-heading{
+  }
+
+.workspace-topbar-heading {
     flex: 0 0 auto;
     gap: 8px;
-  }.workspace-top-actions{
+  }
+
+.workspace-top-actions {
     min-width: 0;
     flex: 1 1 auto;
     justify-content: flex-end;
     gap: 6px;
-  }.workspace-user-name{
+  }
+
+.workspace-user-name {
     min-width: 0;
     overflow: hidden;
     font-size: 0.85rem;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }.workspace-top-actions > div, .workspace-top-actions > a{
+  }
+
+.workspace-top-actions > div, .workspace-top-actions > a {
     flex: 0 0 auto;
-  }.workspace-header-brand{
+  }
+
+.workspace-header-brand {
     display: inline-flex;
-  }.workspace-header-logo{
+  }
+
+.workspace-header-logo {
     width: 100px;
-  }.workspace-top-logout{
+  }
+
+.workspace-top-logout {
     display: inline-flex;
     min-width: 40px;
     min-height: 40px;
@@ -351,16 +467,22 @@
       border-color 160ms ease,
       color 160ms ease,
       transform 160ms ease;
-  }.workspace-main{
+  }
+
+.workspace-main {
     padding: 20px 17px 100px;
-  }.workspace-main.portalMain{
+  }
+
+.workspace-main.portalMain {
     padding: 0 0 100px;
   }
 }
 
 @media (max-width: 520px) {.workspace-top-actions{
     gap: 6px;
-  }.workspace-user-name{
+  }
+
+.workspace-user-name {
     max-width: 9rem;
     overflow: hidden;
     font-size: 0.85rem;
@@ -372,10 +494,14 @@
 @media (max-width: 600px) {.workspace-header-logo{
     width: 76px;
   }
-}.headerGreeting{
+}
+
+.headerGreeting {
   color: #d6d3d1;
   font-size: 0.875rem;
-}.headerUserName, .driver-user-name{
+}
+
+.headerUserName, .driver-user-name {
   color: var(--highlight);
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
@@ -386,7 +512,9 @@
     color 160ms ease,
     transform 160ms ease,
     text-shadow 160ms ease;
-}.headerUserName:hover, .driver-user-name:hover{
+}
+
+.headerUserName:hover, .driver-user-name:hover {
   transform: translateY(-1px);
   color: #fff1bd;
   text-shadow: 0 3px 12px rgb(252 211 77 / 30%);

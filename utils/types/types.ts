@@ -319,6 +319,7 @@ export interface InstallPromptOutcome {
 export type OrderStatus = "Pending" | "In Progress" | "Delivered" | "Cancelled";
 
 export interface Order {
+  discount?: number;
   id: string;
   date: string;
   items: string;

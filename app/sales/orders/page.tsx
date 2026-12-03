@@ -48,6 +48,7 @@ export default function SalesOrdersPage() {
   const [selectedOrder, setSelectedOrder] =
     useState<CustomerOrderRecord & { id: string } | null>(null);
   const [subtotalInput, setSubtotalInput] = useState("");
+  const [discountInput, setDiscountInput] = useState("0");
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createMessage, setCreateMessage] = useState("");
@@ -69,13 +70,26 @@ export default function SalesOrdersPage() {
     [customers.items],
   );
   const subtotal = Number(subtotalInput);
-  const tax = Number.isFinite(subtotal) ? roundedMoney(subtotal * GST_RATE) : 0;
-  const total = Number.isFinite(subtotal) ? roundedMoney(subtotal + tax) : 0;
+  const discount = Number(discountInput || 0);
+  const net = Number.isFinite(subtotal)
+    ? roundedMoney(Math.max(0, subtotal - (Number.isFinite(discount) ? discount : 0)))
+    : 0;
+  const tax = roundedMoney(net * GST_RATE);
+  const total = roundedMoney(net + tax);
   const loadError = orders.error || customers.error;
 
   function openPricing(order: CustomerOrderRecord & { id: string }) {
+    // Default the subtotal to catalogue price × quantity so staff only change
+    // it when the order was quoted differently.
+    const product = products.items.find((item) => item.id === order.sku);
+    const suggested =
+      product && Number.isFinite(product.price)
+        ? roundedMoney(product.price * order.quantity)
+        : null;
+
     setSelectedOrder(order);
-    setSubtotalInput("");
+    setSubtotalInput(suggested !== null ? suggested.toFixed(2) : "");
+    setDiscountInput("0");
     setError("");
     setMessage("");
     setEmailDraft("");
@@ -100,9 +114,16 @@ export default function SalesOrdersPage() {
       return;
     }
 
+    if (!Number.isFinite(discount) || discount < 0 || discount > subtotal) {
+      setError("Enter a discount between $0 and the subtotal.");
+      return;
+    }
+
     const safeSubtotal = roundedMoney(subtotal);
-    const safeTax = roundedMoney(safeSubtotal * GST_RATE);
-    const safeTotal = roundedMoney(safeSubtotal + safeTax);
+    const safeDiscount = roundedMoney(discount);
+    const safeNet = roundedMoney(safeSubtotal - safeDiscount);
+    const safeTax = roundedMoney(safeNet * GST_RATE);
+    const safeTotal = roundedMoney(safeNet + safeTax);
     const now = new Date().toISOString();
     const customerEmail = customerById.get(selectedOrder.customerUid)?.email;
 
@@ -151,6 +172,7 @@ export default function SalesOrdersPage() {
 
         transaction.update(orderRef, {
           subtotal: safeSubtotal,
+          discount: safeDiscount,
           tax: safeTax,
           taxRate: GST_RATE,
           total: safeTotal,
@@ -168,6 +190,7 @@ export default function SalesOrdersPage() {
           `${selectedOrder.quantity} ${selectedOrder.unit} · ${selectedOrder.items}`,
           "",
           `Subtotal: ${money(safeSubtotal)}`,
+          ...(safeDiscount > 0 ? [`Discount: -${money(safeDiscount)}`] : []),
           `GST (5%): ${money(safeTax)}`,
           `Total: ${money(safeTotal)}`,
           "",
@@ -485,7 +508,27 @@ export default function SalesOrdersPage() {
                 className="w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-3 py-2.5"
               />
             </label>
+            <label className="grid gap-1 text-sm">
+              Discount (CAD)
+              <input
+                type="number"
+                min="0"
+                max={Number.isFinite(subtotal) ? subtotal : 100000000}
+                step="0.01"
+                value={discountInput}
+                onChange={(event) => setDiscountInput(event.target.value)}
+                className="w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-3 py-2.5"
+              />
+            </label>
             <dl className="space-y-2 border-t border-[var(--border)] pt-3 text-sm">
+              <div className="flex justify-between">
+                <dt>Subtotal</dt>
+                <dd>{money(Number.isFinite(subtotal) ? subtotal : 0)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Discount</dt>
+                <dd>-{money(Number.isFinite(discount) ? discount : 0)}</dd>
+              </div>
               <div className="flex justify-between">
                 <dt>GST (5%)</dt>
                 <dd>{money(tax)}</dd>

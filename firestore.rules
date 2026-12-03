@@ -568,14 +568,21 @@ service cloud.firestore {
             'total',
             'status',
             'pricedAt',
-            'pricedBy'
+            'pricedBy',
+            'discount'
           ])
           && isMoney(request.resource.data.subtotal)
           && isMoney(request.resource.data.tax)
           && isMoney(request.resource.data.total)
           && request.resource.data.taxRate == 0.05
+          && request.resource.data.keys().hasAny(['discount'])
+          && isMoney(request.resource.data.discount)
+          && request.resource.data.discount
+            <= request.resource.data.subtotal
           && request.resource.data.total
-            == request.resource.data.subtotal + request.resource.data.tax
+            == request.resource.data.subtotal
+              - request.resource.data.discount
+              + request.resource.data.tax
           && isFilledText(request.resource.data.pricedAt, 40)
           && request.resource.data.pricedBy == request.auth.uid)
         || (customerOwns()
