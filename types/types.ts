@@ -227,6 +227,8 @@ export interface SummaryCardProps {
 
 export interface YardHeadingProps {
   title: string;
+  eyebrow?: string;
+  description?: string;
   children?: ReactNode;
 }
 
@@ -370,6 +372,7 @@ export interface ProductRecord {
   id: string;
   name: string;
   price: number;
+  targetMoistureContent?: number;
 }
 
 export type InventoryRecord = YardStock;

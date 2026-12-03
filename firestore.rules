@@ -140,7 +140,9 @@ service cloud.firestore {
           'unit',
           'grade',
           'vendorCode',
-          'active'
+          'active',
+          'targetMoistureContent',
+          'isDemo'
         ])
         && (!data.keys().hasAny(['sku']) || data.sku == sku)
         && isFilledText(data.name, 120)
@@ -150,7 +152,9 @@ service cloud.firestore {
         && optionalText(data, 'unit', 40)
         && optionalText(data, 'grade', 80)
         && optionalText(data, 'vendorCode', 80)
-        && (!data.keys().hasAny(['active']) || data.active is bool);
+        && (!data.keys().hasAny(['active']) || data.active is bool)
+        && optionalNonNegativeNumber(data, 'targetMoistureContent')
+        && (!data.keys().hasAny(['isDemo']) || data.isDemo is bool);
     }
 
     function stockShapeIsValid(sku) {
@@ -383,6 +387,61 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && isMoney(request.resource.data.cost)
         && request.resource.data.keys().hasOnly(['cost']);
+      allow delete: if isAdmin();
+    }
+
+    // Informational estimates only; authoritative business values require a trusted backend.
+    match /weightCalculations/{calculationId} {
+      function finiteNonNegative(value) {
+        return value is number && value >= 0 && value - value == 0;
+      }
+
+      function validCalculation() {
+        let data = request.resource.data;
+        let product = /databases/$(database)/documents/products/$(data.productId);
+        return data.keys().hasAll([
+            'productId', 'measuredWeight', 'moistureContent', 'targetMoistureContent',
+            'dryWeight', 'waterWeight', 'adjustedWeight', 'weightUnit',
+            'inputSource', 'formulaVersion', 'createdBy', 'createdAt'
+          ])
+          && data.keys().hasOnly([
+            'productId', 'bundleId', 'measuredWeight', 'moistureContent',
+            'targetMoistureContent', 'dryWeight', 'waterWeight', 'adjustedWeight',
+            'weightUnit', 'inputSource', 'formulaVersion', 'createdBy', 'createdAt'
+          ])
+          && isValidSku(data.productId)
+          && (!data.keys().hasAny(['bundleId']) || isFilledText(data.bundleId, 128))
+          && finiteNonNegative(data.measuredWeight) && data.measuredWeight > 0
+          && finiteNonNegative(data.moistureContent)
+          && finiteNonNegative(data.targetMoistureContent)
+          && finiteNonNegative(data.dryWeight)
+          && finiteNonNegative(data.waterWeight)
+          && finiteNonNegative(data.adjustedWeight)
+          && data.weightUnit in ['kg', 'lb']
+          && data.inputSource == 'manual'
+          && data.formulaVersion == 'dry-basis-v1'
+          && data.createdBy == request.auth.uid
+          && data.createdAt == request.time
+          && exists(product)
+          && get(product).data.targetMoistureContent == data.targetMoistureContent;
+      }
+
+      allow get, list: if isYardStaff();
+      allow create: if isYardStaff() && validCalculation();
+      allow update, delete: if false;
+    }
+
+    match /yardWorkOrders/{workOrderId} {
+      allow get, list: if isYardStaff();
+      allow create: if isYardStaff()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'Queued'
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity > 0;
+      allow update: if isAdmin()
+        || (isFloorStaff()
+          && changesOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['Queued', 'In progress', 'Completed']);
       allow delete: if isAdmin();
     }
 

@@ -44,6 +44,11 @@ export default function AdminDashboard() {
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editQuantity, setEditQuantity] = useState("");
+  const [moistureEditingId, setMoistureEditingId] = useState<string | null>(null);
+  const [editMoisture, setEditMoisture] = useState("");
+  const [savingMoisture, setSavingMoisture] = useState(false);
+  const [moistureError, setMoistureError] = useState("");
+  const [moistureMessage, setMoistureMessage] = useState("");
   const [actionError, setActionError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -142,7 +147,46 @@ export default function AdminDashboard() {
     }
   }
 
-  async function updateReport(id: string, status: "Approved" | "Rejected") {
+  async function saveTargetMoisture(id: string) {
+    const targetMoistureContent = Number(editMoisture);
+    setMoistureError("");
+    setMoistureMessage("");
+
+    if (editMoisture.trim() === "" || !Number.isFinite(targetMoistureContent) || targetMoistureContent < 0) {
+      setMoistureError("Enter a finite, nonnegative target moisture percentage.");
+      return;
+    }
+
+    if (!navigator.onLine) {
+      setMoistureError("Connect to the internet before saving target moisture.");
+      return;
+    }
+
+    setSavingMoisture(true);
+    try {
+      await updateDoc(doc(db, "products", id), { targetMoistureContent });
+      setMoistureEditingId(null);
+      setEditMoisture("");
+      setMoistureMessage(`Target moisture for ${id} was saved.`);
+    } catch (error) {
+      console.error("Could not update target moisture.", error);
+      const code = typeof error === "object" && error !== null && "code" in error ? error.code : "";
+      setMoistureError(
+        code === "permission-denied"
+          ? "Permission denied. Check your administrator role and the deployed Firestore rules."
+          : code === "not-found"
+            ? "This product no longer exists. Refresh the page and try again."
+            : "Target moisture could not be saved. Check your connection and try again.",
+      );
+    } finally {
+      setSavingMoisture(false);
+    }
+  }
+
+  async function updateReport(
+    id: string,
+    status: "Approved" | "Rejected"
+  ) {
     const report = reports.find((item) => item.id === id);
     const user = auth.currentUser;
 
@@ -389,85 +433,141 @@ export default function AdminDashboard() {
                         Edit Stock
                       </button>
                     ) : (
-                      <span className="text-[var(--text-muted)]">
-                        No stock record
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                        <span className="text-[var(--text-muted)]">
+                          No stock record
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
-          {filteredProducts.length === 0 && (
-            <p className="py-8 text-center text-sm text-[var(--text-muted)]">
-              No matching products found.
-            </p>
-          )}
-        </div>
-      </section>
+            {filteredProducts.length === 0 && (
+              <p className="py-8 text-center text-sm text-[var(--text-muted)]">
+                No matching products found.
+              </p>
+            )}
+          </div>
+        </section>
 
-      <section className={cardClass}>
-        <h2 className="text-xl font-bold">Loss Report Approval Queue</h2>
-        <div className="space-y-3">
-          {productsLoading && (
-            <p role="status" className="text-sm text-[var(--text-muted)]">
-              Loading inventory…
-            </p>
-          )}
-          {reports.map((report) => (
-            <div
-              key={report.id}
-              className="flex flex-col gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4 lg:flex-row lg:items-center lg:justify-between"
-            >
-              <div className="space-y-1">
-                <p className="font-semibold">{report.product}</p>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  {report.sku} · {report.quantity} unit(s)
-                </p>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  Reason: {report.reason}
-                </p>
+        <section className={cardClass}>
+          <h2 className="text-xl font-bold">Product Target Moisture</h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Configure the target moisture percentage for each product on a dry-weight basis.
+          </p>
+          {moistureError && <p role="alert" className="mt-3 text-sm text-red-500">{moistureError}</p>}
+          {moistureMessage && <p role="status" className="mt-3 text-sm text-green-600">{moistureMessage}</p>}
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[600px] text-left text-sm">
+              <thead className="bg-[var(--surface-muted)] text-[var(--text-secondary)]">
+                <tr><th className="p-3">SKU</th><th className="p-3">Product</th><th className="p-3">Target moisture</th><th className="p-3">Action</th></tr>
+              </thead>
+              <tbody>
+                {productRecords.map((product) => (
+                  <tr key={product.id} className="border-t border-[var(--border)]">
+                    <td className="p-3 font-medium">{product.id}</td>
+                    <td className="p-3">{product.name}</td>
+                    <td className="p-3">
+                      {moistureEditingId === product.id ? (
+                        <input type="number" min="0" step="any" value={editMoisture}
+                          onChange={(event) => setEditMoisture(event.target.value)}
+                          aria-label={`Target moisture percentage for ${product.name}`}
+                          className="w-28 rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-2 py-2 text-[var(--text-primary)]" />
+                      ) : typeof product.targetMoistureContent === "number" && Number.isFinite(product.targetMoistureContent) && product.targetMoistureContent >= 0 ? (
+                        `${product.targetMoistureContent}%`
+                      ) : "Not configured"}
+                    </td>
+                    <td className="p-3">
+                      {moistureEditingId === product.id ? (
+                        <div className="flex gap-2">
+                          <button type="button" disabled={savingMoisture} onClick={() => saveTargetMoisture(product.id)} className={`${primaryButton} disabled:opacity-50`}>{savingMoisture ? "Saving…" : "Save"}</button>
+                          <button type="button" disabled={savingMoisture} onClick={() => { setMoistureEditingId(null); setEditMoisture(""); setMoistureError(""); }} className="rounded-lg border border-[var(--border-hover)] px-3 py-2 text-sm hover:bg-[var(--surface-raised)] disabled:opacity-50">Cancel</button>
+                        </div>
+                      ) : (
+                        <button type="button" disabled={savingMoisture} onClick={() => { setMoistureEditingId(product.id); setEditMoisture(typeof product.targetMoistureContent === "number" && Number.isFinite(product.targetMoistureContent) && product.targetMoistureContent >= 0 ? String(product.targetMoistureContent) : ""); setMoistureError(""); setMoistureMessage(""); }} className={`${primaryButton} disabled:opacity-50`}>Edit target</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!productsLoading && productRecords.length === 0 && <p className="py-8 text-center text-sm text-[var(--text-muted)]">No products available.</p>}
+          </div>
+        </section>
+
+        <section className={cardClass}>
+          <h2 className="text-xl font-bold">
+            Loss Report Approval Queue
+          </h2>
+          <p className="mb-5 mt-1 text-sm text-[var(--text-secondary)]">
+            Review damaged or missing lumber. Approving a report deducts the
+            reported quantity from inventory.
+          </p>
+
+          <div className="space-y-3">
+            {productsLoading && (
+              <p role="status" className="text-sm text-[var(--text-muted)]">
+                Loading inventory…
+              </p>
+            )}
+            {reports.map((report) => (
+              <div
+                key={report.id}
+                className="flex flex-col gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-4 lg:flex-row lg:items-center lg:justify-between"
+              >
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    {report.product}
+                  </p>
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    {report.sku} · {report.quantity} unit(s)
+                  </p>
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    Reason: {report.reason}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <span
+                    className={
+                      report.status === "Approved"
+                        ? "text-sm font-semibold text-[var(--accent)]"
+                        : report.status === "Rejected"
+                          ? "text-sm font-semibold text-red-500"
+                          : "text-sm font-semibold text-amber-500"
+                    }
+                  >
+                    {report.status}
+                  </span>
+
+                  {report.status === "Pending" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateReport(report.id, "Approved");
+                        }}
+                        disabled={saving}
+                        className={`${primaryButton} disabled:opacity-50`}
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateReport(report.id, "Rejected")}
+                        disabled={saving}
+                        className="rounded-lg bg-[var(--danger-strong)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--danger-strong)] disabled:opacity-50"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <span
-                  className={
-                    report.status === "Approved"
-                      ? "text-sm font-semibold text-[var(--accent)]"
-                      : report.status === "Rejected"
-                        ? "text-sm font-semibold text-[var(--danger)]"
-                        : "text-sm font-semibold text-[var(--warning)]"
-                  }
-                >
-                  {report.status}
-                </span>
-
-                {report.status === "Pending" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => updateReport(report.id, "Approved")}
-                      disabled={saving}
-                      className={`${primaryButton} disabled:opacity-50`}
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateReport(report.id, "Rejected")}
-                      disabled={saving}
-                      className="rounded-lg bg-[var(--danger-strong)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--danger-strong)] disabled:opacity-50"
-                    >
-                      Reject
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
       {addingInventory && (
         <AddInventoryDialog
           products={productRecords}

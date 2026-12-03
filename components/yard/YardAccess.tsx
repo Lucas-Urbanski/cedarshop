@@ -15,6 +15,8 @@ const yardRoles = ["FloorStaff", "Administrator"] as const;
 
 const navigation: readonly WorkspaceNavigationItem[] = [
   { href: "/yard", label: "Inventory", icon: "inventory" },
+  { href: "/yard/weight", label: "Weight calculator", icon: "inventory" },
+  { href: "/yard/weight/history", label: "Weight history", icon: "orders" },
   { href: "/yard/losses", label: "Loss reports", icon: "alert" },
   { href: "/downloads", label: "Install app", icon: "mobile" },
 ];

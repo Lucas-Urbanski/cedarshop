@@ -11,12 +11,24 @@ import type {
 
 export function YardHeading({
   title,
+  eyebrow,
+  description,
   children,
 }: YardHeadingProps) {
   return (
     <div className="yard-heading">
       <div>
+        {eyebrow && (
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            {eyebrow}
+          </p>
+        )}
         <h1>{title}</h1>
+        {description && (
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {description}
+          </p>
+        )}
       </div>
 
       <div className="yard-heading-actions">{children}</div>
