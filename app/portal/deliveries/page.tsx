@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Delivery, DeliveryStatus } from "@/types/types";
+import type { Delivery, DeliveryStatus } from "@/utils/types/types";
 import { where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { DeliveryRecord } from "@/types/types";
+import type { DeliveryRecord } from "@/utils/types/types";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
 import { auth } from "@/utils/firebase";
+import CustomerDeliveryMap from "@/components/customer/CustomerDeliveryMap";
 
 const deliverySteps: { status: DeliveryStatus; label: string }[] = [
   { status: "Scheduled", label: "Scheduled" },
@@ -351,6 +352,12 @@ export default function DeliveriesPage() {
                   {selectedDelivery.trackingNote}
                 </p>
               </div>
+
+              {selectedDelivery.status === "In Transit" && (
+                <section className="mt-5" aria-label="Live delivery tracking">
+                  <CustomerDeliveryMap deliveryId={selectedDelivery.id} />
+                </section>
+              )}
 
               {selectedDelivery.status === "Delivered" && (
                 <section

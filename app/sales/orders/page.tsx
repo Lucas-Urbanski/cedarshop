@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { doc, runTransaction, where, type DocumentData } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { CustomerOrderRecord } from "@/types/types";
+import type { CustomerOrderRecord } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 
 const GST_RATE = 0.05;

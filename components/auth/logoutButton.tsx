@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/utils/firebase";
 import { signOut } from "firebase/auth";
-import type { LogoutButtonProps } from "@/types/types";
+import type { LogoutButtonProps } from "@/utils/types/types";
 
 export function LogoutButton({
   className = "inline-flex h-8 items-center rounded-md border border-white/15 bg-[var(--surface)]/5 px-3 text-xs font-medium text-porcelain transition hover:bg-[var(--surface)]/10",

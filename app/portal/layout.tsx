@@ -1,6 +1,6 @@
 import RouteGuard from "@/components/auth/routeGuard";
 import WorkspaceShell from "@/components/workspace/WorkspaceShell";
-import type { ChildrenProps, WorkspaceNavigationItem } from "@/types/types";
+import type { ChildrenProps, WorkspaceNavigationItem } from "@/utils/types/types";
 
 const navigation: readonly WorkspaceNavigationItem[] = [
   { label: "Orders", href: "/portal", icon: "orders" },

@@ -8,7 +8,7 @@ import {
 } from "firebase/firestore";
 
 import { auth, db } from "@/utils/firebase";
-import type { UserRole } from "@/types/types";
+import type { UserRole } from "@/utils/types/types";
 
 const userRoles: Record<string, UserRole> = {
   customer: "Customer",

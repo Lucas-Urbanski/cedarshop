@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { YardHeading } from "@/components/yard/YardUI";
-import type { WeightCalculationRecord } from "@/types/weightRecord";
+import type { WeightCalculationRecord } from "@/utils/types/weightRecord";
 import { getRecentWeightCalculations } from "@/utils/weightStorage";
 
 export default function WeightHistoryPage() {

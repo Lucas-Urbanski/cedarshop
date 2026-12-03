@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { onAuthStateChanged } from "firebase/auth";
 import { useRouter } from "next/navigation";
-import type { ChildrenProps } from "@/types/types";
+import type { ChildrenProps } from "@/utils/types/types";
 import { auth } from "@/utils/firebase";
 import {
   confirmEmailVerified,

@@ -1,6 +1,6 @@
 import RouteGuard from "@/components/auth/routeGuard";
 import WorkspaceShell from "@/components/workspace/WorkspaceShell";
-import type { ChildrenProps, WorkspaceNavigationItem } from "@/types/types";
+import type { ChildrenProps, WorkspaceNavigationItem } from "@/utils/types/types";
 
 const salesRoles = ["SalesStaff", "Administrator"] as const;
 const navigation: readonly WorkspaceNavigationItem[] = [

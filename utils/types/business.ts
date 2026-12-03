@@ -3,7 +3,7 @@ import type {
   Order,
   YardLoss,
   YardStock,
-} from "@/types/types";
+} from "@/utils/types/types";
 
 export interface ProductRecord {
   id: string;

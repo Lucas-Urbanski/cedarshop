@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { OrderStatus } from "@/types/types";
+import type { OrderStatus } from "@/utils/types/types";
 import { doc, runTransaction, where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { CustomerOrderRecord } from "@/types/types";
+import type { CustomerOrderRecord } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 
 // Firestore stores order dates as calendar dates ("2026-11-19"). `new Date()`

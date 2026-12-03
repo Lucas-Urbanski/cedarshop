@@ -11,7 +11,7 @@ import {
 } from "firebase/firestore";
 
 import { db } from "@/utils/firebase";
-import type { FirestoreCollectionState, Identified } from "@/types/types";
+import type { FirestoreCollectionState, Identified } from "@/utils/types/types";
 
 const noConstraints: readonly QueryConstraint[] = [];
 

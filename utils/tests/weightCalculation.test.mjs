@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calculateWeight } from "./weightCalculation.ts";
+import { calculateWeight } from "../utils/weightCalculation.ts";
 
 const example = { measuredWeight: 500, moistureContent: 25, targetMoistureContent: 12 };
 

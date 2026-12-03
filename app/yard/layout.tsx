@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import YardAccess from "@/components/yard/YardAccess";
-import type { ChildrenProps } from "@/types/types";
+import type { ChildrenProps } from "@/utils/types/types";
 
 import "@/styles/yard.css";
 

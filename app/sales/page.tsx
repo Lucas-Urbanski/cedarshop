@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { SalesProduct, SalesQuoteItem } from "@/types/types";
+import type { SalesProduct, SalesQuoteItem } from "@/utils/types/types";
 import { collection, doc, runTransaction } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { InventoryRecord, ProductRecord } from "@/types/types";
+import type { InventoryRecord, ProductRecord } from "@/utils/types/types";
 import { cardClass, inputClass, primaryButton } from "@/styles/tailwind";
 import { auth, db } from "@/utils/firebase";
 

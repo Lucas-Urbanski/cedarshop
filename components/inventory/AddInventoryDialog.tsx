@@ -14,7 +14,7 @@ import type {
   InventoryRecord,
   ProductRecord,
   YardLocation,
-} from "@/types/types";
+} from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 import "@/styles/inventory.css";
 

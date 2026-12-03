@@ -15,6 +15,10 @@ import {
   getFirestore,
   setDoc,
 } from "firebase/firestore";
+import {
+  connectFunctionsEmulator,
+  getFunctions,
+} from "firebase/functions";
 
 const useFirebaseEmulators =
   process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true";
@@ -34,6 +38,7 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+export const functions = getFunctions(app);
 
 if (useFirebaseEmulators && typeof window !== "undefined") {
   const host =
@@ -50,13 +55,19 @@ if (useFirebaseEmulators && typeof window !== "undefined") {
   const firestorePort = Number(
     process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_PORT ?? "8089",
   );
+  const functionsPort = Number(
+    process.env.NEXT_PUBLIC_FUNCTIONS_EMULATOR_PORT ?? "5001",
+  );
   if (
     !Number.isInteger(authPort) ||
     authPort < 1 ||
     authPort > 65535 ||
     !Number.isInteger(firestorePort) ||
     firestorePort < 1 ||
-    firestorePort > 65535
+    firestorePort > 65535 ||
+    !Number.isInteger(functionsPort) ||
+    functionsPort < 1 ||
+    functionsPort > 65535
   ) {
     throw new Error("Firebase emulator ports must be valid TCP ports.");
   }
@@ -67,6 +78,7 @@ if (useFirebaseEmulators && typeof window !== "undefined") {
     { disableWarnings: true },
   );
   connectFirestoreEmulator(db, host, firestorePort);
+  connectFunctionsEmulator(functions, host, functionsPort);
 }
 
 function getPermissionMessage(error: unknown, context: string) {

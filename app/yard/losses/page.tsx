@@ -14,7 +14,7 @@ import {
 } from "@/components/yard/YardUI";
 
 import { auth } from "@/utils/firebase";
-import type { YardLoss } from "@/types/types";
+import type { YardLoss } from "@/utils/types/types";
 
 const maxPhotoDataUrlLength = 400_000;
 

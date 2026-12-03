@@ -19,7 +19,7 @@ import { LogoutButton } from "@/components/auth/logoutButton";
 import SiteHeader from "@/components/siteHeader";
 import SiteNav from "@/components/siteNav";
 import useAuthDisplayName from "@/hooks/useAuthDisplayName";
-import type { WorkspaceIcon, WorkspaceShellProps } from "@/types/types";
+import type { WorkspaceIcon, WorkspaceShellProps } from "@/utils/types/types";
 
 const navigationIcons: Record<WorkspaceIcon, LucideIcon> = {
   account: UserRoundCog,

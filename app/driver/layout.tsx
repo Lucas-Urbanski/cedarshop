@@ -5,7 +5,7 @@ import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 import type {
   ChildrenProps,
   WorkspaceNavigationItem,
-} from "@/types/types";
+} from "@/utils/types/types";
 import "@/styles/driver.css";
 
 const driverRoles = ["Driver", "Administrator"] as const;

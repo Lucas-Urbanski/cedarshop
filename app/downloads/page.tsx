@@ -9,7 +9,7 @@ import {
   Smartphone,
 } from "lucide-react";
 
-import type { InstallPrompt } from "@/types/types";
+import type { InstallPrompt } from "@/utils/types/types";
 import "@/styles/download.css";
 
 const desktopReleasesUrl =

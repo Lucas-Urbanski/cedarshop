@@ -18,7 +18,7 @@ import type {
   SalesQuoteRecord,
   VendorRecord,
   YardLossRecord,
-} from "@/types/types";
+} from "@/utils/types/types";
 import { estimateWoodWeightLbs } from "@/utils/woodWeight";
 
 function csvCell(value: CsvValue) {

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import BrandLogo from "@/images/CedarShopLogo.png";
-import type { AuthPageShellProps } from "@/types/types";
+import type { AuthPageShellProps } from "@/utils/types/types";
 
 export function AuthPageShell({
   title,

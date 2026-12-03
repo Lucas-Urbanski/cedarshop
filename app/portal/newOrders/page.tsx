@@ -5,7 +5,7 @@ import Link from "next/link";
 import { addDoc, collection } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { ProductRecord } from "@/types/types";
+import type { ProductRecord } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 
 export default function NewOrderPage() {

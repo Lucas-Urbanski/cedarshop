@@ -7,7 +7,7 @@ import type {
   YardBadgeProps,
   YardDialogProps,
   YardHeadingProps,
-} from "@/types/types";
+} from "@/utils/types/types";
 
 export function YardHeading({
   title,

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChildrenProps, Theme, ThemeContextValue } from "@/types/types";
+import type { ChildrenProps, Theme, ThemeContextValue } from "@/utils/types/types";
 import {
   createContext,
   useContext,

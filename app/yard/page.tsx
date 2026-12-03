@@ -19,8 +19,8 @@ import {
 } from "@/components/yard/YardUI";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 
-import type { ProductRecord } from "@/types/types";
-import type { YardStock, YardLocation } from "@/types/types";
+import type { ProductRecord } from "@/utils/types/types";
+import type { YardStock, YardLocation } from "@/utils/types/types";
 import { estimateWoodWeightLbs } from "@/utils/woodWeight";
 
 const locations: readonly YardLocation[] = [

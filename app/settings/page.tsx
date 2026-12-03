@@ -6,7 +6,7 @@ import { doc, updateDoc } from "firebase/firestore";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/themeProvider";
 import { auth, db } from "@/utils/firebase";
-import type { CustomerProfile } from "@/types/types";
+import type { CustomerProfile } from "@/utils/types/types";
 import { loadSignedInAccount } from "@/utils/userProfile";
 
 const emptyProfile: CustomerProfile = {

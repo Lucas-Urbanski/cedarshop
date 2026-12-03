@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { AdminLossReport, AdminProduct } from "@/types/types";
+import type { AdminLossReport, AdminProduct } from "@/utils/types/types";
 import {
   doc,
   runTransaction,
@@ -16,7 +16,7 @@ import type {
   ProductCostRecord,
   ProductRecord,
   YardLossRecord,
-} from "@/types/types";
+} from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 import { cardClass, inputClass, primaryButton } from "@/styles/tailwind";
 

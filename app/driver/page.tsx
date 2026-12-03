@@ -29,6 +29,7 @@ import { doc, runTransaction, where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import useAuthDisplayName from "@/hooks/useAuthDisplayName";
+import { useDriverTracking } from "@/hooks/useDriverTracking";
 import type {
   DeliveryProofDialogProps,
   DeliveryProofInput,
@@ -38,7 +39,7 @@ import type {
   DriverDelivery,
   DriverStatusFilter,
   DriverStopStatus,
-} from "@/types/types";
+} from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 import {
   compressProofPhoto,
@@ -128,7 +129,6 @@ function DeliveryStopCard({
           {delivery.instructions}
         </p>
       )}
-
       <div className="driver-stop-actions">
         <a
           className="driver-call-link"
@@ -189,6 +189,21 @@ function DeliveryStopCard({
         </p>
       )}
     </article>
+  );
+}
+
+function DriverTrackingSession({ delivery }: { delivery: DriverDelivery }) {
+  const { error } = useDriverTracking({
+    deliveryId: delivery.id,
+    isActive: true,
+  });
+
+  if (!error) return null;
+
+  return (
+    <p role="alert" className="mb-3 text-sm text-red-700">
+      Live tracking for {delivery.customer}: {error}
+    </p>
   );
 }
 
@@ -714,6 +729,12 @@ export default function DriverDashboardPage() {
         className="driver-route-section"
         aria-labelledby="route-title"
       >
+        {route
+          .filter((delivery) => delivery.status === "In Progress")
+          .map((delivery) => (
+            <DriverTrackingSession key={delivery.id} delivery={delivery} />
+          ))}
+
         <div className="driver-route-heading">
           <div>
             <h2 id="route-title">Today&apos;s route</h2>

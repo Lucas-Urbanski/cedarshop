@@ -1,6 +1,6 @@
 import { addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp } from "firebase/firestore";
 
-import type { NewWeightCalculation, WeightCalculationRecord } from "@/types/weightRecord";
+import type { NewWeightCalculation, WeightCalculationRecord } from "@/utils/types/weightRecord";
 import { auth, db } from "@/utils/firebase";
 import { calculateWeight } from "@/utils/weightCalculation";
 

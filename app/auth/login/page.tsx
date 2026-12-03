@@ -20,7 +20,7 @@ import { GoogleSignInButton } from "@/components/auth/googleSignInButton";
 import { PasswordInput } from "@/components/auth/passwordInput";
 import { auth } from "@/utils/firebase";
 import { confirmEmailVerified } from "@/utils/userProfile";
-import type { SignInFormValues } from "@/types/types";
+import type { SignInFormValues } from "@/utils/types/types";
 import {
   sendEmailVerification,
   signInWithEmailAndPassword,

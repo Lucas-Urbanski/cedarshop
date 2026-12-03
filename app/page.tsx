@@ -23,12 +23,12 @@ import type {
   ProductCardProps,
   UserProfile,
   WorkflowNavigationItem,
-} from "@/types/types";
+} from "@/utils/types/types";
 import { auth } from "@/utils/firebase";
 import { confirmEmailVerified, loadSignedInAccount } from "@/utils/userProfile";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import "@/styles/storefront.css";
-import type { ProductRecord } from "@/types/types";
+import type { ProductRecord } from "@/utils/types/types";
 
 const workflowNavigation: WorkflowNavigationItem[] = [
   {

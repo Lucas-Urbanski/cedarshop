@@ -16,7 +16,7 @@ import type {
   DriverProfile,
   Identified,
   ScheduleForm,
-} from "@/types/types";
+} from "@/utils/types/types";
 import {
   cardClass,
   inputClass,

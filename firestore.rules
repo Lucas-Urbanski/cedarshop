@@ -659,7 +659,41 @@ service cloud.firestore {
               && isFilledText(request.resource.data.proofPhoto, 500000)
               && isFilledText(request.resource.data.proofReceivedBy, 120)
               && isText(request.resource.data.proofNote, 600)
-              && isText(request.resource.data.trackingNote, 500))));
+              && isText(request.resource.data.trackingNote, 500))))
+        || (isDriver()
+          && (resource.data.driverUid == request.auth.uid
+            || resource.data.isDemo == true)
+          && resource.data.status == 'In Progress'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'driverLocation'
+          ])
+          && request.resource.data.driverLocation is map
+          && request.resource.data.driverLocation.keys().hasAll([
+            'lat',
+            'lng',
+            'heading',
+            'speed',
+            'updatedAt'
+          ])
+          && request.resource.data.driverLocation.keys().hasOnly([
+            'lat',
+            'lng',
+            'heading',
+            'speed',
+            'updatedAt'
+          ])
+          && request.resource.data.driverLocation.lat is number
+          && request.resource.data.driverLocation.lat >= -90
+          && request.resource.data.driverLocation.lat <= 90
+          && request.resource.data.driverLocation.lng is number
+          && request.resource.data.driverLocation.lng >= -180
+          && request.resource.data.driverLocation.lng <= 180
+          && request.resource.data.driverLocation.heading is number
+          && request.resource.data.driverLocation.heading >= 0
+          && request.resource.data.driverLocation.heading <= 360
+          && request.resource.data.driverLocation.speed is number
+          && request.resource.data.driverLocation.speed >= 0
+          && request.resource.data.driverLocation.updatedAt == request.time);
     }
 
     match /salesQuotes/{quoteId} {

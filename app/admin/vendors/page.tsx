@@ -8,7 +8,7 @@ import {
 } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { VendorRecord } from "@/types/types";
+import type { VendorRecord } from "@/utils/types/types";
 import {
   cardClass,
   inputClass,

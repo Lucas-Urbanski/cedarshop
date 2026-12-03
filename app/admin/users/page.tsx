@@ -4,8 +4,8 @@ import { useState } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { AccountDraft, AccountRecord, AccountRole } from "@/types/types";
-import { accountRoles } from "@/types/types";
+import type { AccountDraft, AccountRecord, AccountRole } from "@/utils/types/types";
+import { accountRoles } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 
 function normalizedRole(role: string): AccountRole {

@@ -19,6 +19,9 @@
 
 # production
 /build
+/functions/node_modules/
+/functions/lib/
+/functions/.secret.local
 
 # misc
 .DS_Store
