@@ -87,8 +87,7 @@ export default function WeightPage() {
 
   return (
     <>
-      <YardHeading eyebrow="LUMBER MEASUREMENT" title="Weight calculator"
-        description="Estimate lumber weight using dry-basis moisture measurements.">
+      <YardHeading title="Weight calculator">
         <Link href="/yard/weight/history" className="yard-button secondary">View history</Link>
       </YardHeading>
       <section className="yard-panel">

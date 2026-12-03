@@ -52,8 +52,7 @@ export default function WeightHistoryPage() {
 
   return (
     <>
-      <YardHeading eyebrow="LUMBER MEASUREMENT" title="Weight history"
-        description="Review the latest 50 saved measurements and estimates.">
+      <YardHeading title="Weight history">
         <Link href="/yard/weight" className="yard-button secondary">Back to calculator</Link>
       </YardHeading>
       <section className="yard-panel p-5">
