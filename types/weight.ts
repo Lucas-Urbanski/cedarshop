@@ -10,3 +10,5 @@ export interface WeightCalculationResult {
   waterWeight: number;
   adjustedWeight: number;
 }
+
+export type WeightUnit = "kg" | "lb";

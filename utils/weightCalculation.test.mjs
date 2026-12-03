@@ -11,6 +11,13 @@ test("calculates the dry-basis example", () => {
   assert.ok(Math.abs(result.adjustedWeight - 448) < 1e-10);
 });
 
+test("calculates the 150 kg example at 15% current and 8% target moisture", () => {
+  const result = calculateWeight({ measuredWeight: 150, moistureContent: 15, targetMoistureContent: 8 });
+  assert.ok(Math.abs(result.dryWeight - 150 / 1.15) < 1e-10);
+  assert.ok(Math.abs(result.waterWeight - (150 - 150 / 1.15)) < 1e-10);
+  assert.ok(Math.abs(result.adjustedWeight - (150 / 1.15) * 1.08) < 1e-10);
+});
+
 test("accepts zero moisture and moisture above 100 percent", () => {
   assert.deepEqual(calculateWeight({ measuredWeight: 300, moistureContent: 200, targetMoistureContent: 0 }), {
     dryWeight: 100,

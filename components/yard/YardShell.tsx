@@ -9,6 +9,8 @@ import { useYard } from "./YardProvider";
 const navigation: readonly WorkspaceNavigationItem[] = [
   { href: "/yard", label: "Overview", icon: "dashboard" },
   { href: "/yard/inventory", label: "Inventory", icon: "inventory" },
+  { href: "/yard/weight", label: "Weight calculator", icon: "inventory" },
+  { href: "/yard/weight/history", label: "Weight history", icon: "orders" },
   { href: "/yard/workOrders", label: "Work orders", icon: "orders" },
   { href: "/yard/losses", label: "Loss reports", icon: "alert" },
   { href: "/yard/mobile", label: "Mobile PWA", icon: "mobile" },
