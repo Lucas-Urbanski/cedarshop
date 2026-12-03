@@ -550,13 +550,20 @@ export default function DriverDashboardPage() {
     });
   }, [route, search, statusFilter]);
 
-  const completedStops = route.filter(
-    (stop) => stop.status === "Delivered",
-  ).length;
-  const remainingPieces = route
-    .filter((stop) => stop.status !== "Delivered")
-    .flatMap((stop) => stop.items)
-    .reduce((total, item) => total + item.quantity, 0);
+  const { completedStops, remainingPieces } = useMemo(() => {
+    let completed = 0;
+    let pieces = 0;
+
+    for (const stop of route) {
+      if (stop.status === "Delivered") {
+        completed += 1;
+        continue;
+      }
+      for (const item of stop.items) pieces += item.quantity;
+    }
+
+    return { completedStops: completed, remainingPieces: pieces };
+  }, [route]);
 
   /**
    * Updates a delivery and, when it is linked to a customer order, the order

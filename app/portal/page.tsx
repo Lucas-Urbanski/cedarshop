@@ -68,16 +68,19 @@ export default function OrdersPage() {
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const filteredOrders = orders.filter((order) => {
-    const matchesSearch =
-      order.id.toLowerCase().includes(search.toLowerCase()) ||
-      order.items.toLowerCase().includes(search.toLowerCase());
+  const filteredOrders = useMemo(() => {
+    const term = search.trim().toLowerCase();
 
-    const matchesStatus =
-      statusFilter === "All" || order.status === statusFilter;
+    return orders.filter((order) => {
+      const matchesSearch =
+        order.id.toLowerCase().includes(term) ||
+        order.items.toLowerCase().includes(term);
 
-    return matchesSearch && matchesStatus;
-  });
+      return (
+        matchesSearch && (statusFilter === "All" || order.status === statusFilter)
+      );
+    });
+  }, [orders, search, statusFilter]);
 
   async function saveOrder() {
     if (!editingOrder) return;

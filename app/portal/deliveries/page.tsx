@@ -120,32 +120,40 @@ export default function DeliveriesPage() {
   const setSelectedDelivery = (delivery: Delivery | null) =>
     setSelectedDeliveryId(delivery?.id ?? null);
 
-  const filteredDeliveries = deliveries.filter((delivery) => {
-    const searchTerm = search.toLowerCase();
+  const { filteredDeliveries, activeCount, deliveredCount, delayedCount } =
+    useMemo(() => {
+      const searchTerm = search.trim().toLowerCase();
+      let active = 0;
+      let delivered = 0;
+      let delayed = 0;
 
-    const matchesSearch =
-      delivery.id.toLowerCase().includes(searchTerm) ||
-      delivery.orderId.toLowerCase().includes(searchTerm) ||
-      delivery.items.toLowerCase().includes(searchTerm);
+      for (const delivery of deliveries) {
+        if (delivery.status === "Delivered") delivered += 1;
+        else if (delivery.status === "Delayed") delayed += 1;
+        else if (
+          delivery.status === "Scheduled" ||
+          delivery.status === "In Transit"
+        )
+          active += 1;
+      }
 
-    const matchesStatus =
-      statusFilter === "All" || delivery.status === statusFilter;
+      return {
+        filteredDeliveries: deliveries.filter((delivery) => {
+          const matchesSearch =
+            delivery.id.toLowerCase().includes(searchTerm) ||
+            delivery.orderId.toLowerCase().includes(searchTerm) ||
+            delivery.items.toLowerCase().includes(searchTerm);
 
-    return matchesSearch && matchesStatus;
-  });
-
-  const activeCount = deliveries.filter(
-    (delivery) =>
-      delivery.status === "Scheduled" || delivery.status === "In Transit",
-  ).length;
-
-  const deliveredCount = deliveries.filter(
-    (delivery) => delivery.status === "Delivered",
-  ).length;
-
-  const delayedCount = deliveries.filter(
-    (delivery) => delivery.status === "Delayed",
-  ).length;
+          return (
+            matchesSearch &&
+            (statusFilter === "All" || delivery.status === statusFilter)
+          );
+        }),
+        activeCount: active,
+        deliveredCount: delivered,
+        delayedCount: delayed,
+      };
+    }, [deliveries, search, statusFilter]);
 
   return (
     <div className="min-h-screen bg-[var(--surface-muted)] px-4 py-8 sm:px-6 lg:px-8">

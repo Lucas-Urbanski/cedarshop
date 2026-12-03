@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   Search,
   SlidersHorizontal,
@@ -43,6 +43,15 @@ function estimatedWeightLabel(item: YardStock) {
 
 export default function InventoryPage() {
   const { data, update } = useYard();
+  const piecesByArea = useMemo(() => {
+    const totals = new Map<string, number>();
+
+    for (const item of data.inventory) {
+      totals.set(item.location, (totals.get(item.location) ?? 0) + item.quantity);
+    }
+
+    return totals;
+  }, [data.inventory]);
   const { items: products, error: productsError } =
     useFirestoreCollection<ProductRecord>("products");
 
@@ -188,10 +197,7 @@ export default function InventoryPage() {
             <span>
               <strong>{area}</strong>
               <small>
-                {data.inventory
-                  .filter((item) => item.location === area)
-                  .reduce((sum, item) => sum + item.quantity, 0)}{" "}
-                pieces on hand
+                {piecesByArea.get(area) ?? 0} pieces on hand
               </small>
             </span>
           </button>

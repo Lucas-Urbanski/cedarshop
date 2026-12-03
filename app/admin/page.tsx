@@ -88,25 +88,29 @@ export default function AdminDashboard() {
     [lossRecords, productRecords],
   );
 
-  const totalUnits = products.reduce(
-    (sum, product) => sum + product.quantity,
-    0,
-  );
+  const { totalUnits, inventoryValue, lowStockCount, pendingReports } =
+    useMemo(() => {
+      let units = 0;
+      let value = 0;
+      let lowStock = 0;
 
-  const inventoryValue = products.reduce(
-    (sum, product) => sum + product.quantity * (product.cost ?? 0),
-    0,
-  );
+      for (const product of products) {
+        units += product.quantity;
+        value += product.quantity * (product.cost ?? 0);
 
-  const lowStockCount = products.filter(
-    (product) =>
-      product.quantity <
-      (inventoryBySku.get(product.id)?.minimum ?? Number.POSITIVE_INFINITY),
-  ).length;
+        const minimum =
+          inventoryBySku.get(product.id)?.minimum ?? Number.POSITIVE_INFINITY;
+        if (product.quantity < minimum) lowStock += 1;
+      }
 
-  const pendingReports = reports.filter(
-    (report) => report.status === "Pending",
-  ).length;
+      return {
+        totalUnits: units,
+        inventoryValue: value,
+        lowStockCount: lowStock,
+        pendingReports: reports.filter((report) => report.status === "Pending")
+          .length,
+      };
+    }, [products, inventoryBySku, reports]);
 
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
