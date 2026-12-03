@@ -47,11 +47,6 @@ export interface AccountDraft {
   authorized: boolean;
 }
 
-export interface NavbarProps {
-  user: UserProfile | null;
-  children?: ReactNode;
-}
-
 export interface WorkflowNavigationItem {
   label: string;
   href: string;
@@ -217,12 +212,6 @@ export interface SalesProduct {
 export interface SalesQuoteItem {
   product: SalesProduct;
   quantity: number;
-}
-
-export interface SummaryCardProps {
-  title: string;
-  value: string;
-  description: string;
 }
 
 export interface YardHeadingProps {

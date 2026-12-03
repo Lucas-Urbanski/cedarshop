@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
@@ -16,11 +15,10 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import BrandLogo from "@/images/CedarShopLogo.png";
-import { LogoutButton } from "@/components/auth/logoutButton";
+import SiteHeader from "@/components/siteHeader";
+import SiteNav from "@/components/siteNav";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import type {
-  NavbarProps,
   ProductCardData,
   ProductCardProps,
   UserProfile,
@@ -65,87 +63,6 @@ const workflowNavigation: WorkflowNavigationItem[] = [
   },
 ];
 
-function Navbar({ user, children }: NavbarProps) {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const pathname = usePathname();
-  const router = useRouter();
-  const isSettingsPage = pathname.startsWith("/settings");
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      (firebaseUser) => setIsAuthenticated(firebaseUser !== null),
-      (error) => {
-        console.error(
-          "Could not determine whether the user is signed in.",
-          error,
-        );
-        setIsAuthenticated(null);
-      },
-    );
-
-    return unsubscribe;
-  }, []);
-
-  return (
-    <header className="siteHeader">
-      <div className="headerInner">
-        <Link href="/" aria-label="Cedar Shop home">
-          <Image
-            src={BrandLogo}
-            alt="Cedar Shop"
-            width={120}
-            height={120}
-            priority
-            className="headerLogo"
-          />
-        </Link>
-
-        {children}
-
-        <div className="headerActions">
-          {isAuthenticated === true ? (
-            <>
-              {user ? (
-                <span className="headerGreeting">
-                  <strong className="headerUserName">
-                    Hello, {user.name.split(" ")[0]}
-                  </strong>
-                </span>
-              ) : null}
-              {isSettingsPage ? (
-                <button
-                  type="button"
-                  className="button buttonSettings"
-                  onClick={() => router.back()}
-                >
-                  Back
-                </button>
-              ) : (
-                <Link href="/settings" className="button buttonSettings">
-                  Settings
-                </Link>
-              )}
-              <LogoutButton className="button buttonSettings" />
-            </>
-          ) : isAuthenticated === false ? (
-            <>
-              <Link href="/auth/login" className="button buttonSettings">
-                Sign In
-              </Link>
-              <Link href="/auth/signup" className="button buttonPrimary">
-                Sign Up
-              </Link>
-            </>
-          ) : null}
-        </div>
-      </div>
-    </header>
-  );
-}
-
-// Product photos are matched on the product name; the timber yard shot is the
-// fallback so every card still shows material rather than an empty panel.
 const productPhotos: { match: RegExp; src: string }[] = [
   { match: /post|4\s*x\s*4|6\s*x\s*6|8\s*x\s*8/i, src: "/images/store/post.jpg" },
   { match: /beam|timber|mantel/i, src: "/images/store/timber.jpg" },
@@ -335,7 +252,11 @@ export default function HomePage() {
   return (
     <main className="storefront">
       <div className="storeHeader">
-        <Navbar user={user}>
+        <SiteHeader
+          variant="storefront"
+          displayName={user?.name}
+          signedIn={user !== null}
+        >
           <label className="storeSearch">
             <Search aria-hidden="true" />
             <input
@@ -346,7 +267,7 @@ export default function HomePage() {
               onChange={(event) => setProductSearch(event.target.value)}
             />
           </label>
-        </Navbar>
+        </SiteHeader>
         <nav className="storeNavigation" aria-label="Workflow navigation">
           <button
             type="button"
@@ -358,21 +279,14 @@ export default function HomePage() {
             {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
             <span>{menuOpen ? "Close" : "Menu"}</span>
           </button>
-          <div
-            id="store-navigation-links"
-            className={`storeNavigationLinks${menuOpen ? " storeNavigationOpen" : ""}`}
-          >
-            {availableWorkflows.map((item) => (
-              <Link
-                href={item.href}
-                key={item.label}
-                onClick={() => setMenuOpen(false)}
-              >
-                {item.icon}
-                {item.label}
-              </Link>
-            ))}
-          </div>
+          <SiteNav
+            variant="storefront"
+            label="Workflow navigation"
+            items={availableWorkflows}
+            listId="store-navigation-links"
+            listClassName={menuOpen ? "storeNavigationOpen" : ""}
+            onNavigate={() => setMenuOpen(false)}
+          />
         </nav>
       </div>
       {authError ? (
