@@ -66,8 +66,8 @@ export default function SiteHeader({
             >
               {storefront ? (
                 <>
-                  Hello,{" "}
                   <strong className="headerUserName">
+                    Hello,{" "}
                     {displayName.split(" ")[0]}
                   </strong>
                 </>

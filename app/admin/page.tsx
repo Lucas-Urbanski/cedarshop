@@ -457,9 +457,6 @@ export default function AdminDashboard() {
 
         <section className={cardClass}>
           <h2 className="text-xl font-bold">Product Target Moisture</h2>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Configure the target moisture percentage for each product on a dry-weight basis.
-          </p>
           {moistureError && <p role="alert" className="mt-3 text-sm text-red-500">{moistureError}</p>}
           {moistureMessage && <p role="status" className="mt-3 text-sm text-green-600">{moistureMessage}</p>}
           <div className="mt-5 overflow-x-auto">
@@ -504,10 +501,6 @@ export default function AdminDashboard() {
           <h2 className="text-xl font-bold">
             Loss Report Approval Queue
           </h2>
-          <p className="mb-5 mt-1 text-sm text-[var(--text-secondary)]">
-            Review damaged or missing lumber. Approving a report deducts the
-            reported quantity from inventory.
-          </p>
 
           <div className="space-y-3">
             {productsLoading && (
