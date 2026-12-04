@@ -47,6 +47,7 @@ export interface YardLossRecord extends YardLoss {
 export interface SalesQuoteRecord {
   id: string;
   customerName: string;
+  customerEmail?: string;
   createdBy: string;
   createdAt: string;
   items: {

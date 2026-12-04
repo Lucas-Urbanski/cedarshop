@@ -90,6 +90,14 @@ npm run test:rules
 
 The emulator tests use a demo project and do not modify the live database.
 
+## Quote email drafts
+
+Sales staff and administrators can save a quote with an optional customer email.
+After saving a quote with an email, **Open email draft** opens a prepared message
+in the device's configured email app. Staff must review and send the message
+themselves. The sender depends on the email app, and Cedar Shop cannot confirm
+whether the message was sent or delivered.
+
 An administrator can explicitly load clearly marked demonstration inventory,
 yard records, and route records from the Admin page. The seeder only runs when
 all corresponding collections are empty and never creates orders for another
