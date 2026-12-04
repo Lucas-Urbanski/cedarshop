@@ -2,6 +2,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
 
 const app = getApps().length ? getApps()[0] : initializeApp();
 const db = getFirestore(app);
@@ -187,5 +188,44 @@ export const updateDeliveryRoute = onCall(
     }
 
     return { success: true };
+  },
+);
+
+const REPORT_RETENTION_YEARS = 7;
+
+function reportPeriodEnd(periodType: string, period: string) {
+  if (periodType === "yearly") return new Date(`${period}-12-31T23:59:59`);
+
+  const [year, month] = period.split("-").map(Number);
+  return new Date(year, month, 0, 23, 59, 59);
+}
+
+/** Reports are kept for seven years; this removes anything older. */
+export const purgeExpiredReports = onSchedule(
+  { schedule: "every day 03:00", timeZone: "America/Edmonton" },
+  async () => {
+    const cutoff = new Date();
+    cutoff.setFullYear(cutoff.getFullYear() - REPORT_RETENTION_YEARS);
+
+    const reports = await db.collection("reports").get();
+    const expired = reports.docs.filter((document) => {
+      const data = document.data();
+      const periodType =
+        typeof data.periodType === "string" ? data.periodType : "yearly";
+      const period =
+        typeof data.period === "string"
+          ? data.period
+          : String(data.createdAt ?? "").slice(0, 4);
+
+      if (!/^\d{4}(-\d{2})?$/.test(period)) return false;
+
+      const end = reportPeriodEnd(periodType, period);
+      return Number.isFinite(end.getTime()) && end < cutoff;
+    });
+
+    await Promise.all(expired.map((document) => document.ref.delete()));
+    console.log(
+      `Deleted ${expired.length} report(s) past the ${REPORT_RETENTION_YEARS} year retention.`,
+    );
   },
 );

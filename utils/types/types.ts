@@ -604,6 +604,8 @@ export interface ReportCardProps {
   title: string;
   description: string;
   filename: string;
+  /** Human readable period the rows cover, e.g. "November 2026". */
+  periodLabel: string;
   headers: string[];
   rows: CsvValue[][];
   loading: boolean;
@@ -615,6 +617,8 @@ export interface ReportCardActions extends ReportCardProps {
   savingSnapshot: boolean;
 }
 
+export type ReportPeriodType = "monthly" | "yearly";
+
 export interface SavedReportSnapshot extends DocumentData {
   category: string;
   title: string;
@@ -624,6 +628,14 @@ export interface SavedReportSnapshot extends DocumentData {
   recordCount: number;
   createdAt: string;
   createdBy: string;
+  /** Reports cover one month or one year. */
+  periodType?: ReportPeriodType;
+  /** "2026" for yearly reports, "2026-11" for monthly ones. */
+  period?: string;
+  /** Why the report was saved or adjusted; required for new snapshots. */
+  reason?: string;
+  adjustedBy?: string;
+  adjustedByName?: string;
 }
 
 export interface YardActivityRecord {
