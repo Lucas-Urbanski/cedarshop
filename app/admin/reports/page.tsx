@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addDoc, collection } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import { auth, db } from "@/utils/firebase";
@@ -117,6 +117,7 @@ function ReportCard({
 
 export default function ReportsPage() {
   const [snapshotSaving, setSnapshotSaving] = useState<string | null>(null);
+  const [snapshotDeleting, setSnapshotDeleting] = useState<string | null>(null);
   const [snapshotError, setSnapshotError] = useState("");
   const [snapshotMessage, setSnapshotMessage] = useState("");
   const inventory = useFirestoreCollection<InventoryRecord>("inventory");
@@ -391,6 +392,27 @@ export default function ReportsPage() {
     }
   }
 
+  async function removeSnapshot(snapshot: SavedReportSnapshot) {
+    if (!window.confirm(`Remove the ${snapshot.title} snapshot?`)) return;
+
+    setSnapshotError("");
+    setSnapshotMessage("");
+    setSnapshotDeleting(snapshot.id);
+    try {
+      await deleteDoc(doc(db, "reports", snapshot.id));
+      setSnapshotMessage(`${snapshot.title} snapshot removed.`);
+    } catch (caughtError: unknown) {
+      console.error("Could not remove report snapshot.", caughtError);
+      setSnapshotError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The report snapshot could not be removed.",
+      );
+    } finally {
+      setSnapshotDeleting(null);
+    }
+  }
+
   const savedSnapshots = [...snapshots.items].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
@@ -433,21 +455,34 @@ export default function ReportsPage() {
                     {snapshot.createdAt} · {snapshot.recordCount} records
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-semibold hover:bg-[var(--surface-raised)]"
-                  onClick={() =>
-                    downloadCsv(
-                      `${snapshot.category}-${snapshot.id}.csv`,
-                      snapshot.headers,
-                      snapshot.rows.map((row) =>
-                        snapshot.headers.map((header) => row[header]),
-                      ),
-                    )
-                  }
-                >
-                  Download snapshot
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-semibold hover:bg-[var(--surface-raised)]"
+                    onClick={() =>
+                      downloadCsv(
+                        `${snapshot.category}-${snapshot.id}.csv`,
+                        snapshot.headers,
+                        snapshot.rows.map((row) =>
+                          snapshot.headers.map((header) => row[header]),
+                        ),
+                      )
+                    }
+                  >
+                    Download snapshot
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-[var(--danger)] px-4 py-2 text-sm font-semibold text-[var(--danger)] hover:bg-[var(--danger-surface)] disabled:cursor-not-allowed disabled:opacity-50"
+                    onClick={() => void removeSnapshot(snapshot)}
+                    disabled={snapshotDeleting !== null}
+                    aria-label={`Remove ${snapshot.title} snapshot`}
+                  >
+                    {snapshotDeleting === snapshot.id
+                      ? "Removing…"
+                      : "Remove"}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

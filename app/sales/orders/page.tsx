@@ -79,7 +79,7 @@ export default function SalesOrdersPage() {
   const loadError = orders.error || customers.error;
 
   function openPricing(order: CustomerOrderRecord & { id: string }) {
-    // Default the subtotal to catalogue price × quantity so staff only change
+    // Default the subtotal to catalogue price x quantity so staff only change
     // it when the order was quoted differently.
     const product = products.items.find((item) => item.id === order.sku);
     const suggested =
@@ -296,7 +296,7 @@ export default function SalesOrdersPage() {
     <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
       <header>
         <h1 className="text-3xl font-bold tracking-tight">
-          Pending orders & quotes
+          Pending Orders & Quotes
         </h1>
       </header>
 

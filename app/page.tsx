@@ -98,14 +98,6 @@ function ProductCard({ product }: ProductCardProps) {
             <Plus aria-hidden="true" />
             Request
           </Link>
-          <Link
-            href={`/portal/newOrders/?mode=quote&product=${encodeURIComponent(product.sku)}`}
-            className="productAction productQuoteAction"
-            aria-label={`Request a quote for ${product.name}`}
-          >
-            <Plus aria-hidden="true" />
-            Quote
-          </Link>
         </div>
       </div>
       <div className="productCardDetails">
