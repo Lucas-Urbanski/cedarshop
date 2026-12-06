@@ -5,7 +5,7 @@ import type { ChildrenProps, WorkspaceNavigationItem } from "@/utils/types/types
 const salesRoles = ["SalesStaff", "Administrator"] as const;
 const navigation: readonly WorkspaceNavigationItem[] = [
   { label: "Sales", href: "/sales", icon: "dashboard" },
-  { label: "Pending orders", href: "/sales/orders", icon: "orders" },
+  { label: "Create orders", href: "/sales/orders", icon: "orders" },
   { label: "Install app", href: "/downloads", icon: "mobile" },
 ];
 

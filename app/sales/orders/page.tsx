@@ -296,7 +296,7 @@ export default function SalesOrdersPage() {
     <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
       <header>
         <h1 className="text-3xl font-bold tracking-tight">
-          Pending Orders & Quotes
+          Create Orders
         </h1>
       </header>
 

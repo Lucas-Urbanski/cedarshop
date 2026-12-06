@@ -511,6 +511,10 @@
   .yard-body { margin-left: 195px; width: calc(100% - 195px); }
   .yard-main { padding: 24px; }
   .yard-topbar { padding: 0 24px; }
+  .yard-toolbar { flex-wrap: wrap; }
+  .yard-toolbar > :first-child { flex: 1 1 100%; max-width: none; }
+  .yard-toolbar select { flex: 1; min-width: 0; }
+  .yard-toolbar .yard-button { flex: 0 0 auto; white-space: nowrap; }
   .yard-columns { grid-template-columns: 1fr; }
   .yard-metrics { grid-template-columns: repeat(2, 1fr); }
   .yard-work-grid { grid-template-columns: 1fr; }
@@ -615,7 +619,6 @@
   .yard-location-card { padding: 15px 18px; }
   .yard-location-card small { margin-top: 4px; }
   .yard-toolbar { flex-wrap: wrap; padding: 18px; gap: 10px; }
-  .yard-search { flex-basis: 100%; }
   .yard-toolbar select { flex: 1; min-width: 0; font-size: 12px; }
   .yard-product .yard-square-icon { display: none; }
   .yard-tabs { gap: 7px; }
@@ -755,12 +758,108 @@
 }
 /* Work orders queued for the yard */
 .yard-work-orders {
-  margin-bottom: 22px;
+  isolation: isolate;
+  position: relative;
+  margin-bottom: 30px;
+  padding: 24px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background:
+    radial-gradient(
+      ellipse at 100% 0%,
+      color-mix(in srgb, var(--accent-surface) 72%, transparent),
+      transparent 34rem
+    ),
+    var(--surface);
+  box-shadow: 0 1rem 2.5rem var(--shadow);
 }
 
-.yard-work-orders h2 {
-  margin-bottom: 4px;
-  font-size: 15px;
+.yard-work-orders-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.yard-work-orders-title {
+  min-width: 0;
+}
+
+.yard-work-orders-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.yard-work-orders-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(20px, 2.3vw, 25px);
+}
+
+.yard-work-orders-total {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 27px;
+  height: 27px;
+  padding: 0 7px;
+  border: 1px solid var(--border-hover);
+  border-radius: 9px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.yard-work-orders-title p {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.yard-work-orders-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.yard-work-orders-summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.yard-work-orders-summary-item > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.yard-work-orders-summary-item.build > span {
+  background: #d6b66f;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #d6b66f 18%, transparent);
+}
+
+.yard-work-orders-summary-item.ready > span {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .yard-work-orders-help {
@@ -771,45 +870,255 @@
 
 .yard-work-order-grid {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }
 
 .yard-work-order {
+  position: relative;
+  min-width: 0;
   display: grid;
-  gap: 8px;
-  padding: 14px;
+  grid-template-rows: auto 1fr auto;
+  padding: 19px;
+  overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--surface);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shadow) 72%, transparent);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
 }
 
-.yard-work-order header {
+.yard-work-order:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+  box-shadow: 0 14px 32px var(--shadow);
+}
+
+.yard-work-order-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
 }
 
-.yard-work-order p {
-  margin: 0;
+.yard-work-order-reference {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+}
+
+.yard-work-order-icon {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border));
+  border-radius: 12px;
+  background: var(--accent-surface);
+  color: var(--accent);
+}
+
+.yard-work-order-reference > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.yard-work-order-reference small {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.yard-work-order-reference strong {
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-size: 13px;
+  letter-spacing: 0.015em;
+}
+
+.yard-work-order-header .yard-badge {
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 10px;
+}
+
+.yard-work-order-body {
+  padding: 18px 0 16px;
+}
+
+.yard-work-order-body h3 {
+  margin: 0 0 4px;
+  color: var(--text-primary);
+  font-size: clamp(18px, 1.8vw, 22px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.yard-work-order-dimensions {
+  margin: 0 0 16px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
-.yard-work-order strong {
+.yard-work-order-details {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+}
+
+.yard-work-order-quantity {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  min-height: 66px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.yard-work-order-quantity strong {
+  color: var(--text-primary);
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.yard-work-order-quantity span {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.yard-work-order-meta {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.yard-work-order-meta > span {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.yard-work-order-meta svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.yard-work-order-footer {
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+
+.yard-work-order-footer .yard-button {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  justify-content: space-between;
+  border-radius: 12px;
+  padding: 11px 15px;
+  text-align: left;
+}
+
+.yard-work-order-footer .yard-button svg {
+  flex: none;
+  transition: transform 150ms ease;
+}
+
+.yard-work-order-footer .yard-button:hover svg {
+  transform: translateX(3px);
+}
+
+.yard-work-order-footer.ready > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.yard-work-orders-empty {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 18px;
+  border: 1px dashed var(--border-hover);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-muted) 65%, transparent);
+}
+
+.yard-work-orders-empty-icon {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--accent-surface);
+  color: var(--accent);
+}
+
+.yard-work-orders-empty strong {
+  color: var(--text-primary);
   font-size: 13px;
 }
 
-.yard-work-order .yard-button {
-  width: 100%;
-}
-
-.yard-work-order.ready {
-  background: var(--surface-muted);
+.yard-work-orders-empty p {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .yard-empty {
   color: var(--text-muted);
   font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .yard-work-orders {
+    padding: 17px;
+    border-radius: 16px;
+  }
+
+  .yard-work-orders-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .yard-work-orders-summary {
+    justify-content: flex-start;
+  }
+
+  .yard-work-order {
+    padding: 16px;
+  }
 }

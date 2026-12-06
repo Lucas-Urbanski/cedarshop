@@ -100,7 +100,7 @@ export default function NewOrderPage() {
         productType: selectedProduct?.name ?? form.productType,
         sku: selectedProduct?.id ?? "",
         dimensions: form.dimensions.trim(),
-        items: `${selectedProduct?.name ?? form.productType} — ${form.dimensions.trim()}`,
+        items: `${selectedProduct?.name ?? form.productType} - ${form.dimensions.trim()}`,
         quantity,
         unit: form.unit,
         deliveryDate: form.deliveryDate,

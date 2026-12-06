@@ -245,6 +245,11 @@ export interface CustomerProfile {
   postalCode: string;
 }
 
+export interface YardCustomerProfile extends DocumentData {
+  fullName?: string;
+  email?: string;
+}
+
 export interface SalesCustomerProfile extends DocumentData {
   email?: string;
   fullName?: string;
