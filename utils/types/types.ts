@@ -321,7 +321,12 @@ export interface InstallPromptOutcome {
   outcome: "accepted" | "dismissed";
 }
 
-export type OrderStatus = "Pending" | "In Progress" | "Delivered" | "Cancelled";
+export type OrderStatus =
+  | "Pending"
+  | "In Progress"
+  | "Ready"
+  | "Delivered"
+  | "Cancelled";
 
 export interface Order {
   discount?: number;

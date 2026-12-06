@@ -55,7 +55,7 @@ function localToday() {
 
 export default function AdminDeliveriesPage() {
   const pendingFilters = useMemo(
-    () => [where("status", "==", "In Progress")],
+    () => [where("status", "==", "Ready")],
     [],
   );
   const driverFilters = useMemo(
@@ -189,7 +189,7 @@ export default function AdminDeliveriesPage() {
         if (current.deliveryId) {
           throw new Error("This order already has a scheduled delivery.");
         }
-        if (current.status !== "In Progress") {
+        if (current.status !== "Ready") {
           throw new Error(`Orders that are ${current.status} cannot be scheduled.`);
         }
 
@@ -232,7 +232,6 @@ export default function AdminDeliveriesPage() {
           updatedAt: now,
         });
         transaction.update(orderRef, {
-          status: "In Progress",
           deliveryId: deliveryRef.id,
           updatedAt: now,
         });

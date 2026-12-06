@@ -18,8 +18,15 @@ import {
   EmptyState,
 } from "@/components/yard/YardUI";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
+import { doc, runTransaction, where, type DocumentData } from "firebase/firestore";
+import { auth, db } from "@/utils/firebase";
 
-import type { ProductRecord } from "@/utils/types/types";
+import type { CustomerOrderRecord, ProductRecord } from "@/utils/types/types";
+
+interface CustomerProfile extends DocumentData {
+  fullName?: string;
+  email?: string;
+}
 import type { YardStock, YardLocation } from "@/utils/types/types";
 import { estimateWoodWeightLbs } from "@/utils/woodWeight";
 
@@ -28,6 +35,10 @@ const locations: readonly YardLocation[] = [
   "Warehouse",
   "Kiln",
 ];
+
+function displayOrderId(id: string) {
+  return `CS-${id.slice(0, 8).toUpperCase()}`;
+}
 
 function estimatedWeightLabel(item: YardStock) {
   const weight = estimateWoodWeightLbs(
@@ -54,6 +65,37 @@ export default function InventoryPage() {
   }, [data.inventory]);
   const { items: products, error: productsError } =
     useFirestoreCollection<ProductRecord>("products");
+
+  // Sales pricing moves an order to "In Progress"; the yard builds it here and
+  // marks it "Ready" so an administrator can schedule a driver.
+  const workOrderFilters = useMemo(
+    () => [where("status", "in", ["In Progress", "Ready"])],
+    [],
+  );
+  const workOrders = useFirestoreCollection<CustomerOrderRecord>(
+    "orders",
+    workOrderFilters,
+  );
+  const customers = useFirestoreCollection<CustomerProfile>("users");
+  const customerNameById = useMemo(
+    () =>
+      new Map(
+        customers.items.map((customer) => [
+          customer.id,
+          customer.fullName || customer.email || customer.id,
+        ]),
+      ),
+    [customers.items],
+  );
+  const ordersToBuild = workOrders.items.filter(
+    (order) => order.status === "In Progress",
+  );
+  const readyOrders = workOrders.items.filter(
+    (order) => order.status === "Ready",
+  );
+  const [readyingId, setReadyingId] = useState<string | null>(null);
+  const [workOrderMessage, setWorkOrderMessage] = useState("");
+  const [workOrderError, setWorkOrderError] = useState("");
 
   const [search, setSearch] = useState("");
   const [location, setLocation] = useState("All locations");
@@ -154,6 +196,52 @@ export default function InventoryPage() {
     setSaving(false);
   }
 
+  async function markReady(order: CustomerOrderRecord & { id: string }) {
+    const user = auth.currentUser;
+
+    if (!user) {
+      setWorkOrderError("Sign in again before updating this order.");
+      return;
+    }
+
+    setReadyingId(order.id);
+    setWorkOrderError("");
+    setWorkOrderMessage("");
+
+    try {
+      await runTransaction(db, async (transaction) => {
+        const reference = doc(db, "orders", order.id);
+        const snapshot = await transaction.get(reference);
+
+        if (!snapshot.exists()) {
+          throw new Error("This order no longer exists.");
+        }
+        if (snapshot.data().status !== "In Progress") {
+          throw new Error("This order was already updated. The list has refreshed.");
+        }
+
+        transaction.update(reference, {
+          status: "Ready",
+          readyAt: new Date().toISOString(),
+          readyBy: user.uid,
+        });
+      });
+
+      setWorkOrderMessage(
+        `${displayOrderId(order.id)} is ready for delivery.`,
+      );
+    } catch (caughtError: unknown) {
+      console.error("Could not mark the order ready.", caughtError);
+      setWorkOrderError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The order could not be marked ready.",
+      );
+    } finally {
+      setReadyingId(null);
+    }
+  }
+
   return (
     <>
       <YardHeading
@@ -168,6 +256,80 @@ export default function InventoryPage() {
           Add inventory
         </button>
       </YardHeading>
+
+      <section className="yard-work-orders" aria-label="Work orders">
+        <h2>Work orders</h2>
+        <p className="yard-work-orders-help">
+          Priced orders wait here until the yard cuts and pulls them. Mark an
+          order ready so an administrator can schedule its delivery.
+        </p>
+
+        {workOrderError && (
+          <p className="yard-form-error" role="alert">
+            {workOrderError}
+          </p>
+        )}
+        {workOrderMessage && (
+          <p className="yard-notice" role="status">
+            {workOrderMessage}
+          </p>
+        )}
+
+        {ordersToBuild.length + readyOrders.length === 0 &&
+          !workOrders.loading && (
+            <p className="yard-empty">No orders are waiting on the yard.</p>
+          )}
+
+        <div className="yard-work-order-grid">
+          {ordersToBuild.map((order) => (
+            <article key={order.id} className="yard-work-order">
+              <header>
+                <strong>{displayOrderId(order.id)}</strong>
+                <YardBadge tone="amber">To build</YardBadge>
+              </header>
+              <p>{order.items}</p>
+              <p>
+                {order.quantity} {order.unit} ·{" "}
+                {customerNameById.get(order.customerUid) ?? "Customer"}
+              </p>
+              <p>
+                {order.deliveryDate
+                  ? `Needed ${order.deliveryDate}`
+                  : "No date requested"}
+              </p>
+              <button
+                className="yard-button"
+                type="button"
+                disabled={readyingId === order.id}
+                onClick={() => markReady(order)}
+              >
+                {readyingId === order.id
+                  ? "Marking ready…"
+                  : "Mark ready for delivery"}
+              </button>
+            </article>
+          ))}
+
+          {readyOrders.map((order) => (
+            <article key={order.id} className="yard-work-order ready">
+              <header>
+                <strong>{displayOrderId(order.id)}</strong>
+                <YardBadge tone="green">Ready</YardBadge>
+              </header>
+              <p>{order.items}</p>
+              <p>
+                {order.quantity} {order.unit} ·{" "}
+                {customerNameById.get(order.customerUid) ?? "Customer"}
+              </p>
+              <p>
+                {order.deliveryId
+                  ? "Delivery scheduled"
+                  : "Waiting to be scheduled"}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {productsError && (
         <p className="yard-form-error" role="alert">

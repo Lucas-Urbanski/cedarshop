@@ -272,7 +272,7 @@ service cloud.firestore {
       allow get: if isAuthenticated()
         && (request.auth.uid == userId || isAdmin());
 
-      allow list: if isAdmin() || isSalesStaff();
+      allow list: if isAdmin() || isSalesStaff() || isFloorStaff();
 
       allow create: if isAuthenticated()
         && request.auth.uid == userId
@@ -530,8 +530,11 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
+      // The yard needs the orders it has to build, and nothing else.
       allow get, list: if isAdmin()
         || isSalesStaff()
+        || (isFloorStaff()
+          && resource.data.status in ['In Progress', 'Ready'])
         || customerOwns();
       // Customers create their own requests; sales staff and administrators
       // also create them for phone, jobsite and bulk orders.
@@ -571,6 +574,12 @@ service cloud.firestore {
               + request.resource.data.tax
           && isFilledText(request.resource.data.pricedAt, 40)
           && request.resource.data.pricedBy == request.auth.uid)
+        || (isFloorStaff()
+          && resource.data.status == 'In Progress'
+          && request.resource.data.status == 'Ready'
+          && changesOnly(['status', 'readyAt', 'readyBy'])
+          && isFilledText(request.resource.data.readyAt, 40)
+          && request.resource.data.readyBy == request.auth.uid)
         || (customerOwns()
           && resource.data.status == 'Pending'
           && !resource.data.keys().hasAny(['deliveryId'])

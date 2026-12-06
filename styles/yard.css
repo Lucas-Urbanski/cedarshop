@@ -753,3 +753,63 @@
     padding-bottom: 28px;
   }
 }
+/* Work orders queued for the yard */
+.yard-work-orders {
+  margin-bottom: 22px;
+}
+
+.yard-work-orders h2 {
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+
+.yard-work-orders-help {
+  margin-bottom: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.yard-work-order-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+
+.yard-work-order {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.yard-work-order header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yard-work-order p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.yard-work-order strong {
+  font-size: 13px;
+}
+
+.yard-work-order .yard-button {
+  width: 100%;
+}
+
+.yard-work-order.ready {
+  background: var(--surface-muted);
+}
+
+.yard-empty {
+  color: var(--text-muted);
+  font-size: 12px;
+}

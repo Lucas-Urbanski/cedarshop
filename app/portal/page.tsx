@@ -30,6 +30,8 @@ function getStatusStyle(status: OrderStatus) {
       return "bg-[var(--success-surface)] text-[var(--success)]";
     case "In Progress":
       return "bg-[var(--info-surface)] text-[var(--info)]";
+    case "Ready":
+      return "bg-[var(--success-surface)] text-[var(--success)]";
     case "Pending":
       return "bg-[var(--warning-surface)] text-[var(--warning)]";
     case "Cancelled":
@@ -242,6 +244,7 @@ export default function OrdersPage() {
               <option value="All">All statuses</option>
               <option value="Pending">Pending</option>
               <option value="In Progress">In Progress</option>
+              <option value="Ready">Ready for delivery</option>
               <option value="Delivered">Delivered</option>
               <option value="Cancelled">Cancelled</option>
             </select>
