@@ -21,10 +21,10 @@ import {
   Phone,
   RotateCcw,
   Route,
-  Search,
   Truck,
   X,
 } from "lucide-react";
+import SearchField from "@/components/SearchField";
 import { doc, runTransaction, where } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
@@ -840,16 +840,13 @@ export default function DriverDashboardPage() {
         </div>
 
         <div className="driver-toolbar">
-          <label className="driver-search">
-            <Search size={18} aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search customer, order, address, or item"
-              aria-label="Search delivery stops"
-            />
-          </label>
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Search customer, order, address, or item"
+            ariaLabel="Search delivery stops"
+            className="sm:max-w-xs"
+          />
           <label className="driver-filter">
             <span>Show</span>
             <select

@@ -19,7 +19,8 @@ import type {
   YardLossRecord,
 } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
-import { cardClass, inputClass, primaryButton } from "@/styles/tailwind";
+import { cardClass, primaryButton } from "@/styles/tailwind";
+import SearchField from "@/components/SearchField";
 
 const money = (amount: number) =>
   amount.toLocaleString("en-CA", {
@@ -471,13 +472,12 @@ export default function AdminDashboard() {
         >
           Search Inventory
         </label>
-        <input
+        <SearchField
           id="admin-inventory-search"
-          type="search"
-          placeholder="Search by product name or SKU..."
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className={inputClass}
+          onChange={setSearch}
+          placeholder="Search by product name or SKU..."
+          ariaLabel="Search Inventory"
         />
 
         <div className="mt-5 overflow-x-auto">

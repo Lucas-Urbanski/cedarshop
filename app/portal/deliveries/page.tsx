@@ -9,6 +9,7 @@ import type { DeliveryRecord } from "@/utils/types/types";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
 import { auth } from "@/utils/firebase";
 import dynamic from "next/dynamic";
+import SearchField from "@/components/SearchField";
 
 // MapLibre is large, so it is fetched only when a customer opens an in-transit
 // delivery rather than shipping with the deliveries route.
@@ -206,12 +207,12 @@ export default function DeliveriesPage() {
         </div>
 
         <div className="mb-6 flex flex-col gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
-          <input
-            type="text"
+          <SearchField
             placeholder="Search delivery, order ID, or product..."
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100 sm:max-w-md"
+            onChange={setSearch}
+            ariaLabel="Search deliveries"
+            className="sm:max-w-md"
           />
 
           <select

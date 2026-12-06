@@ -7,6 +7,7 @@ import { doc, runTransaction, where } from "firebase/firestore";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { CustomerOrderRecord } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
+import SearchField from "@/components/SearchField";
 
 // Firestore stores order dates as calendar dates ("2026-11-19"). `new Date()`
 // reads a date-only string as UTC midnight, which shows the previous day west
@@ -225,12 +226,12 @@ export default function OrdersPage() {
 
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
           <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <input
-              type="text"
+            <SearchField
               placeholder="Search by order ID or product..."
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100 sm:max-w-sm"
+              onChange={setSearch}
+              ariaLabel="Search orders"
+              className="sm:max-w-sm"
             />
 
             <select

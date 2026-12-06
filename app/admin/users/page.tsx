@@ -7,6 +7,7 @@ import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { AccountDraft, AccountRecord, AccountRole } from "@/utils/types/types";
 import { accountRoles } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
+import SearchField from "@/components/SearchField";
 
 function normalizedRole(role: string): AccountRole {
   const normalized = role.toLowerCase().replace(/\s+/g, "");
@@ -30,6 +31,14 @@ export default function AdminUsersPage() {
   const [savingUid, setSavingUid] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+
+  const searchTerm = search.trim().toLowerCase();
+  const filteredAccounts = accounts.filter((account) =>
+    `${account.fullName ?? ""} ${account.email ?? ""} ${account.id} ${account.role}`
+      .toLowerCase()
+      .includes(searchTerm),
+  );
 
   function updateDraft(
     uid: string,
@@ -107,6 +116,19 @@ export default function AdminUsersPage() {
         className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm"
         aria-label="User accounts"
       >
+        <div className="mb-4">
+          <label className="sr-only" htmlFor="admin-user-search">
+            Search users
+          </label>
+          <SearchField
+            id="admin-user-search"
+            value={search}
+            onChange={setSearch}
+            placeholder="Search name, email, role or user ID"
+            ariaLabel="Search users"
+            className="max-w-md"
+          />
+        </div>
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="text-[var(--text-muted)]">
             <tr>
@@ -119,7 +141,7 @@ export default function AdminUsersPage() {
             </tr>
           </thead>
           <tbody>
-            {accounts.map((account) => {
+            {filteredAccounts.map((account) => {
               const draft = drafts[account.id] ?? accountDraft(account);
               const isCurrentUser = account.id === auth.currentUser?.uid;
 
@@ -194,6 +216,11 @@ export default function AdminUsersPage() {
         {!loading && !loadError && accounts.length === 0 && (
           <p className="py-4 text-sm text-[var(--text-muted)]">
             No accounts were found.
+          </p>
+        )}
+        {!loading && !loadError && accounts.length > 0 && filteredAccounts.length === 0 && (
+          <p className="py-4 text-sm text-[var(--text-muted)]">
+            No users match this search.
           </p>
         )}
       </section>

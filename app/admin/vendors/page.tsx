@@ -15,11 +15,25 @@ import {
   primaryButtonDisabledWithCursor as buttonClass,
 } from "@/styles/tailwind";
 import { db } from "@/utils/firebase";
+import SearchField from "@/components/SearchField";
 
-function generateVendorCode() {
+function slugVendorName(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+}
+
+function generateVendorCode(name = "") {
   const bytes = crypto.getRandomValues(new Uint8Array(3));
+  const suffix = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const prefix = slugVendorName(name) || "vendor";
 
-  return `ven-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  return `${prefix}-${suffix}`;
 }
 
 const emptyVendor = {
@@ -289,7 +303,7 @@ export default function VendorsPage() {
                 required
                 minLength={3}
                 maxLength={40}
-                pattern="[A-Za-z0-9_-]{3,40}"
+                pattern="[A-Za-z0-9_\-]{3,40}"
                 value={formValues.code}
                 disabled={Boolean(editingCode) || saving}
                 onChange={(event) =>
@@ -310,11 +324,23 @@ export default function VendorsPage() {
                 value={formValues.name}
                 disabled={saving}
                 onChange={(event) =>
-                  setFormValues((current) => ({
-                    ...current,
-                    name: event.target.value,
-                    code: current.code || generateVendorCode(),
-                  }))
+                  setFormValues((current) => {
+                    const name = event.target.value;
+                    const prefix = slugVendorName(name) || "vendor";
+                    const currentSuffix = current.code.includes("-")
+                      ? current.code.slice(current.code.lastIndexOf("-") + 1)
+                      : "";
+                    const suffix =
+                      currentSuffix.length > 0
+                        ? currentSuffix
+                        : generateVendorCode().split("-").at(-1) ?? "";
+
+                    return {
+                      ...current,
+                      name,
+                      code: `${prefix}-${suffix}`.slice(0, 40),
+                    };
+                  })
                 }
               />
             </label>
@@ -470,13 +496,12 @@ export default function VendorsPage() {
       <section className={cardClass}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold">Supplier directory</h2>
-          <input
-            type="search"
-            className={`${inputClass} max-w-sm`}
-            aria-label="Search vendors"
-            placeholder="Search code, name or contact"
+          <SearchField
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={setSearch}
+            placeholder="Search code, name or contact"
+            ariaLabel="Search vendors"
+            className="max-w-sm"
           />
         </div>
         {vendorsError && (

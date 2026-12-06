@@ -21,6 +21,7 @@ import type {
   YardLossRecord,
 } from "@/utils/types/types";
 import { estimateWoodWeightLbs } from "@/utils/woodWeight";
+import SearchField from "@/components/SearchField";
 
 function csvCell(value: CsvValue) {
   let text =
@@ -191,6 +192,7 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState(currentMonthValue());
   const [reason, setReason] = useState("");
   const [snapshotMessage, setSnapshotMessage] = useState("");
+  const [search, setSearch] = useState("");
   const inventory = useFirestoreCollection<InventoryRecord>("inventory");
   const products = useFirestoreCollection<ProductRecord>("products");
   const costs = useFirestoreCollection<ProductCostRecord>("productCosts");
@@ -562,6 +564,17 @@ export default function ReportsPage() {
   const savedSnapshots = [...snapshots.items].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
+  const searchTerm = search.trim().toLowerCase();
+  const filteredReports = reports.filter((report) =>
+    `${report.category} ${report.title} ${report.description}`
+      .toLowerCase()
+      .includes(searchTerm),
+  );
+  const filteredSnapshots = savedSnapshots.filter((snapshot) =>
+    `${snapshot.category} ${snapshot.title}`
+      .toLowerCase()
+      .includes(searchTerm),
+  );
 
   return (
     <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
@@ -570,11 +583,7 @@ export default function ReportsPage() {
       </header>
 
       <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-        <h2 className="text-lg font-bold">Report period</h2>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Monthly and yearly reports. Saved yearly reports are kept for{" "}
-          {RETENTION_YEARS} years, then deleted automatically.
-        </p>
+        <h2 className="text-lg font-bold">Report Period</h2>
         <div className="mt-4 flex flex-wrap items-end gap-4">
           <div
             className="flex gap-2"
@@ -606,7 +615,6 @@ export default function ReportsPage() {
           </div>
           {periodType === "monthly" ? (
             <label className="grid gap-1 text-sm">
-              Month
               <input
                 type="month"
                 value={period}
@@ -616,7 +624,6 @@ export default function ReportsPage() {
             </label>
           ) : (
             <label className="grid gap-1 text-sm">
-              Year
               <select
                 value={period}
                 onChange={(event) => setPeriod(event.target.value)}
@@ -630,22 +637,19 @@ export default function ReportsPage() {
               </select>
             </label>
           )}
-          <label className="grid min-w-[18rem] flex-1 gap-1 text-sm">
-            Reason for adjustment
-            <input
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={500}
-              placeholder="Why this report is being saved, e.g. November stock correction"
-              className="rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-3 py-2"
-            />
-          </label>
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Search report name or category"
+            ariaLabel="Search reports"
+            className="max-w-sm"
+          />
         </div>
       </section>
       {snapshotError && <p role="alert">{snapshotError}</p>}
       {snapshotMessage && <p role="status">{snapshotMessage}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
-        {reports.map((report) => (
+        {filteredReports.map((report) => (
           <ReportCard
             key={report.title}
             {...report}
@@ -654,6 +658,11 @@ export default function ReportsPage() {
           />
         ))}
       </div>
+      {filteredReports.length === 0 && (
+        <p className="text-sm text-[var(--text-muted)]">
+          No reports match this search.
+        </p>
+      )}
       <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
         <h2 className="text-xl font-bold">Saved snapshots</h2>
         {snapshots.error && <p role="alert" className="mt-3">{snapshots.error}</p>}
@@ -662,9 +671,9 @@ export default function ReportsPage() {
             Loading saved snapshots…
           </p>
         )}
-        {!snapshots.loading && savedSnapshots.length > 0 && (
+        {!snapshots.loading && filteredSnapshots.length > 0 && (
           <ul className="mt-3 divide-y divide-[var(--border)]">
-            {savedSnapshots.map((snapshot) => (
+            {filteredSnapshots.map((snapshot) => (
               <li
                 key={snapshot.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
@@ -722,6 +731,14 @@ export default function ReportsPage() {
             No report snapshots have been saved.
           </p>
         )}
+        {!snapshots.loading &&
+          !snapshots.error &&
+          savedSnapshots.length > 0 &&
+          filteredSnapshots.length === 0 && (
+            <p className="mt-3 text-sm text-[var(--text-muted)]">
+              No saved snapshots match this search.
+            </p>
+          )}
       </section>
     </main>
   );

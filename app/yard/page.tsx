@@ -2,12 +2,12 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import {
-  Search,
   SlidersHorizontal,
   Package,
   MapPin,
   Plus,
 } from "lucide-react";
+import SearchField from "@/components/SearchField";
 
 import AddInventoryDialog from "@/components/inventory/AddInventoryDialog";
 import { useYard } from "@/components/yard/YardProvider";
@@ -206,15 +206,13 @@ export default function InventoryPage() {
 
       <section className="yard-panel">
         <div className="yard-toolbar">
-          <label className="yard-search">
-            <Search size={18} />
-            <input
-              aria-label="Search inventory"
-              placeholder="Search product, SKU or bay…"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Search product, SKU or bay…"
+            ariaLabel="Search inventory"
+            className="sm:max-w-xs"
+          />
 
           <select
             aria-label="Filter storage location"

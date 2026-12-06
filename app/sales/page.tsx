@@ -8,6 +8,7 @@ import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { InventoryRecord, ProductRecord } from "@/utils/types/types";
 import { cardClass, inputClass, primaryButton } from "@/styles/tailwind";
 import { auth, db } from "@/utils/firebase";
+import SearchField from "@/components/SearchField";
 
 const GST_RATE = 0.05;
 const GST_LABEL = "GST";
@@ -344,13 +345,12 @@ export default function SalesDashboard() {
           >
             Search Inventory
           </label>
-          <input
+          <SearchField
             id="inventory-search"
-            type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={setSearch}
             placeholder="Search by product name or SKU..."
-            className={inputClass}
+            ariaLabel="Search Inventory"
           />
 
           <div className="mt-5 overflow-x-auto">
