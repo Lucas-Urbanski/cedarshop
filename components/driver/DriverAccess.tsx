@@ -14,16 +14,6 @@ const driverRoles = ["Driver", "Administrator"] as const;
 
 const navigation: readonly WorkspaceNavigationItem[] = [
   {
-    href: "/driver/dashboard",
-    label: "Delivery board",
-    icon: "dashboard",
-  },
-  {
-    href: "/driver/dashboard#stops",
-    label: "Route stops",
-    icon: "mapPin",
-  },
-  {
     href: "/driver",
     label: "Delivery tracking",
     icon: "truck",
