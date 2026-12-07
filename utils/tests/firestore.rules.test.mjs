@@ -21,6 +21,7 @@ beforeEach(async () => {
     await Promise.all([
       setDoc(doc(db, "users", "admin"), { role: "administrator", authorized: true }),
       setDoc(doc(db, "users", "floor"), { role: "floorstaff", authorized: true }),
+      setDoc(doc(db, "users", "sales"), { role: "salesstaff", authorized: true }),
       setDoc(doc(db, "users", "customer"), { role: "customer", authorized: true }),
       setDoc(doc(db, "products", "CED-001"), { name: "Cedar", price: 12, targetMoistureContent: 12, isDemo: true }),
       setDoc(doc(db, "yardWorkOrders", "WO-001"), { title: "Cut", status: "Queued", quantity: 1, createdBy: "floor", updatedAt: "2026-12-01" }),
@@ -80,4 +81,16 @@ test("work-order access follows yard roles", async () => {
   await assertFails(updateDoc(doc(floor, "yardWorkOrders", "WO-001"), { quantity: 99 }));
   await assertFails(getDocs(collection(user("customer"), "yardWorkOrders")));
   await assertSucceeds(deleteDoc(doc(admin, "yardWorkOrders", "WO-001")));
+});
+
+test("sales staff and administrators can create their own quotes with optional email", async () => {
+  const quote = (uid) => ({
+    customerName: "Customer", createdBy: uid, createdAt: "2026-12-03",
+    items: [{ sku: "CED-001", name: "Cedar", unitPrice: 12, quantity: 1 }],
+    subtotal: 12, discountPercent: 0, total: 12,
+  });
+  await assertSucceeds(setDoc(doc(user("sales"), "salesQuotes", "sales-quote"), { ...quote("sales"), customerEmail: "customer@example.com" }));
+  await assertSucceeds(setDoc(doc(user("admin"), "salesQuotes", "admin-quote"), quote("admin")));
+  await assertFails(setDoc(doc(user("customer"), "salesQuotes", "customer-quote"), quote("customer")));
+  await assertFails(setDoc(doc(user("admin"), "salesQuotes", "wrong-author"), quote("sales")));
 });

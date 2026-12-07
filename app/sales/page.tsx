@@ -1,14 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { SalesProduct, SalesQuoteItem } from "@/utils/types/types";
+import { useMemo, useRef, useState } from "react";
+import type {
+  InventoryRecord,
+  ProductRecord,
+  SalesProduct,
+  SalesQuoteItem,
+  SalesQuoteRecord,
+} from "@/utils/types/types";
 import { collection, doc, runTransaction } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { InventoryRecord, ProductRecord } from "@/utils/types/types";
 import { cardClass, inputClass, primaryButton } from "@/styles/tailwind";
 import { auth, db } from "@/utils/firebase";
 import SearchField from "@/components/SearchField";
+import { buildQuoteEmailLink } from "@/utils/quoteEmail";
 
 const GST_RATE = 0.05;
 const GST_LABEL = "GST";
@@ -83,9 +89,11 @@ export default function SalesDashboard() {
   const [discount, setDiscount] = useState(0);
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
-  const [emailDraftHref, setEmailDraftHref] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const emailInput = useRef<HTMLInputElement>(null);
   const [savingQuote, setSavingQuote] = useState(false);
   const [quoteMessage, setQuoteMessage] = useState("");
+  const [savedQuote, setSavedQuote] = useState<SalesQuoteRecord | null>(null);
   const inventoryBySku = useMemo(
     () => new Map(inventoryRecords.map((record) => [record.id, record])),
     [inventoryRecords],
@@ -132,7 +140,6 @@ export default function SalesDashboard() {
   );
 
   function addToQuote(product: SalesProduct) {
-    setEmailDraftHref("");
     setQuoteItems((current) => {
       const existing = current.find((item) => item.product.id === product.id);
 
@@ -156,7 +163,6 @@ export default function SalesDashboard() {
   function updateQuantity(productId: string, value: number) {
     if (!Number.isFinite(value)) return;
 
-    setEmailDraftHref("");
     setQuoteItems((current) =>
       current.map((item) =>
         item.product.id === productId
@@ -173,7 +179,6 @@ export default function SalesDashboard() {
   }
 
   function removeFromQuote(productId: string) {
-    setEmailDraftHref("");
     setQuoteItems((current) =>
       current.filter((item) => item.product.id !== productId),
     );
@@ -182,16 +187,39 @@ export default function SalesDashboard() {
   async function saveQuote() {
     const user = auth.currentUser;
     if (!user || quoteItems.length === 0 || !customerName.trim()) return;
-    const recipient = customerEmail.trim();
-    if (recipient && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
-      setQuoteMessage("Enter a valid customer email address.");
+    const email = customerEmail.trim();
+    if (email && (!emailInput.current?.validity.valid || email.length > 200)) {
+      setEmailError("Enter a valid email address, or leave this field blank.");
+      emailInput.current?.focus();
       return;
     }
+    setEmailError("");
 
     setSavingQuote(true);
     setQuoteMessage("");
-    setEmailDraftHref("");
     const quoteRef = doc(collection(db, "salesQuotes"));
+    const quoteData = {
+      customerName: customerName.trim(),
+      ...(email ? { customerEmail: email } : {}),
+      createdBy: user.uid,
+      createdAt: new Date().toISOString(),
+      items: quoteItems.map(({ product, quantity }, index) => ({
+        sku: product.sku,
+        name: product.name,
+        unitPrice: product.price,
+        quantity,
+        lineTotal: totals.lines[index]?.net ?? 0,
+        tax: totals.lines[index]?.tax ?? 0,
+      })),
+      subtotal: totals.subtotal,
+      discountPercent: safeDiscount,
+      discountAmount: totals.discountAmount,
+      taxableSubtotal: totals.taxable,
+      taxRate: totals.taxRate,
+      tax: totals.tax,
+      total: totals.total,
+    };
+    const saved: SalesQuoteRecord = { id: quoteRef.id, ...quoteData };
     try {
       await runTransaction(db, async (transaction) => {
         const latestRecords = await Promise.all(
@@ -221,59 +249,14 @@ export default function SalesDashboard() {
           }
         });
 
-        transaction.set(quoteRef, {
-          customerName: customerName.trim(),
-          ...(recipient ? { customerEmail: recipient } : {}),
-          createdBy: user.uid,
-          createdAt: new Date().toISOString(),
-          items: quoteItems.map(({ product, quantity }, index) => ({
-            sku: product.sku,
-            name: product.name,
-            unitPrice: product.price,
-            quantity,
-            lineTotal: totals.lines[index]?.net ?? 0,
-            tax: totals.lines[index]?.tax ?? 0,
-          })),
-          subtotal: totals.subtotal,
-          discountPercent: safeDiscount,
-          discountAmount: totals.discountAmount,
-          taxableSubtotal: totals.taxable,
-          taxRate: totals.taxRate,
-          tax: totals.tax,
-          total: totals.total,
-        });
+        transaction.set(quoteRef, quoteData);
       });
 
+      setSavedQuote(saved);
       setQuoteItems([]);
       setDiscount(0);
       setCustomerName("");
       setCustomerEmail("");
-      if (recipient) {
-        const body = [
-          `Hello ${customerName.trim()},`,
-          "",
-          "Here is your Cedar Shop quote:",
-          `Quote reference: ${quoteRef.id}`,
-          "",
-          ...quoteItems.map((item, index) => {
-            const line = totals.lines[index];
-            return `${item.quantity} x ${item.product.name} (${item.product.sku}) - ${money(line?.net ?? 0)} + ${GST_LABEL} ${money(line?.tax ?? 0)}`;
-          }),
-          "",
-          `Subtotal: ${money(totals.subtotal)}`,
-          `Discount (${safeDiscount}%): -${money(totals.discountAmount)}`,
-          `Taxable amount: ${money(totals.taxable)}`,
-          `${GST_LABEL} (${taxPercentLabel(totals.taxRate)}): ${money(totals.tax)}`,
-          `Total: ${money(totals.total)}`,
-          "",
-          "Please contact us if you have any questions.",
-          "Cedar Shop",
-        ].join("\n");
-        const subject = `Cedar Shop quote ${quoteRef.id}`;
-        setEmailDraftHref(
-          `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
-        );
-      }
       setQuoteMessage("Quote saved.");
     } catch (error) {
       console.error("Could not save sales quote.", error);
@@ -333,6 +316,41 @@ export default function SalesDashboard() {
             </p>
           </div>
         </section>
+
+        {savedQuote && (
+          <section className={cardClass} aria-label="Saved quote">
+            <h2 className="text-xl font-bold">Saved Quote</h2>
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">Quote ID: {savedQuote.id}</p>
+            <p className="mt-2">Customer: {savedQuote.customerName}</p>
+            <p>Email: {savedQuote.customerEmail || "Not provided"}</p>
+            <ul className="my-3 space-y-1 text-sm">
+              {savedQuote.items.map((item) => (
+                <li key={item.sku}>{item.name} ({item.sku}) — {item.quantity} × {money(item.unitPrice)}</li>
+              ))}
+            </ul>
+            <p>Subtotal: {money(savedQuote.subtotal)}</p>
+            <p>
+              Discount ({savedQuote.discountPercent}%): -
+              {money(savedQuote.discountAmount ?? 0)}
+            </p>
+            {savedQuote.taxableSubtotal !== undefined && (
+              <p>Taxable amount: {money(savedQuote.taxableSubtotal)}</p>
+            )}
+            {savedQuote.tax !== undefined && (
+              <p>
+                GST ({taxPercentLabel(savedQuote.taxRate)}):{" "}
+                {money(savedQuote.tax)}
+              </p>
+            )}
+            <p className="font-semibold">Total: {money(savedQuote.total)}</p>
+            {savedQuote.customerEmail && (
+              <div className="mt-4">
+                <a href={buildQuoteEmailLink(savedQuote)} className={`inline-block ${primaryButton}`}>Open email draft</a>
+                <p className="mt-2 text-sm text-[var(--text-muted)]">Review and send the draft in your email app. This app cannot confirm delivery.</p>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className={cardClass}>
           <div className="mb-5">
@@ -421,7 +439,7 @@ export default function SalesDashboard() {
                 setDiscount(0);
                 setCustomerName("");
                 setCustomerEmail("");
-                setEmailDraftHref("");
+                setEmailError("");
               }}
               className="rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-semibold hover:bg-[var(--surface-raised)]"
             >
@@ -440,10 +458,7 @@ export default function SalesDashboard() {
               id="customer-name"
               value={customerName}
               required
-              onChange={(event) => {
-                setEmailDraftHref("");
-                setCustomerName(event.target.value);
-              }}
+              onChange={(event) => setCustomerName(event.target.value)}
               placeholder="Enter customer name"
               className={inputClass}
             />
@@ -453,20 +468,33 @@ export default function SalesDashboard() {
               htmlFor="customer-email"
               className="mb-2 block text-sm font-semibold"
             >
-              Customer Email (optional)
+              Customer Email <span className="font-normal text-[var(--text-muted)]">(optional)</span>
             </label>
             <input
+              ref={emailInput}
               id="customer-email"
               type="email"
+              autoComplete="email"
               maxLength={200}
               value={customerEmail}
               onChange={(event) => {
-                setEmailDraftHref("");
                 setCustomerEmail(event.target.value);
+                setEmailError("");
               }}
               placeholder="customer@example.com"
+              aria-invalid={!!emailError}
+              aria-describedby={emailError ? "customer-email-error" : undefined}
               className={inputClass}
             />
+            {emailError && (
+              <p
+                id="customer-email-error"
+                role="alert"
+                className="mt-2 text-sm text-red-500"
+              >
+                {emailError}
+              </p>
+            )}
           </div>
 
           {quoteItems.length === 0 ? (
@@ -557,7 +585,6 @@ export default function SalesDashboard() {
                 step={1}
                 value={discount}
                 onChange={(event) => {
-                  setEmailDraftHref("");
                   setDiscount(
                     Math.min(100, Math.max(0, Number(event.target.value) || 0)),
                   );
@@ -597,11 +624,6 @@ export default function SalesDashboard() {
           </div>
 
           <div className="mt-5 flex flex-wrap justify-end gap-3">
-            {emailDraftHref && (
-              <a className={primaryButton} href={emailDraftHref}>
-                Open quote email draft
-              </a>
-            )}
             <button
               type="button"
               onClick={saveQuote}

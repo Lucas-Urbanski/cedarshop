@@ -725,7 +725,7 @@ service cloud.firestore {
     match /salesQuotes/{quoteId} {
       allow read: if isAdmin()
         || (isSalesStaff() && resource.data.createdBy == request.auth.uid);
-      allow create: if isSalesStaff()
+      allow create: if (isSalesStaff() || isAdmin())
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.customerName is string
         && optionalText(request.resource.data, 'customerEmail', 200)
