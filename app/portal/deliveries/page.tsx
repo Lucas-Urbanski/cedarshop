@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { Delivery, DeliveryStatus } from "@/types/types";
 import { where } from "firebase/firestore";
 
+import LiveLocationMap from "@/components/delivery/LiveLocationMap";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { DeliveryRecord } from "@/types/business";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
@@ -102,6 +103,8 @@ export default function DeliveriesPage() {
         proofPhoto: record.proofPhoto,
         proofReceivedBy: record.proofReceivedBy,
         proofNote: record.proofNote,
+        driverLocation:
+          record.status === "In Progress" ? record.driverLocation : undefined,
       })),
     [deliveryRecords],
   );
@@ -351,6 +354,31 @@ export default function DeliveriesPage() {
                   {selectedDelivery.trackingNote}
                 </p>
               </div>
+
+              {selectedDelivery.status === "In Transit" && (
+                <section
+                  className="mt-5 rounded-lg border border-gray-200 p-4"
+                  aria-labelledby="driver-location-title"
+                >
+                  <h3
+                    id="driver-location-title"
+                    className="mb-3 font-semibold text-gray-900"
+                  >
+                    Driver location
+                  </h3>
+                  {selectedDelivery.driverLocation ? (
+                    <LiveLocationMap
+                      location={selectedDelivery.driverLocation}
+                      label={`Driver for order ${selectedDelivery.orderId}`}
+                    />
+                  ) : (
+                    <p className="text-sm text-gray-500">
+                      Your driver&apos;s location will appear here once their
+                      device shares it.
+                    </p>
+                  )}
+                </section>
+              )}
 
               {selectedDelivery.status === "Delivered" && (
                 <section

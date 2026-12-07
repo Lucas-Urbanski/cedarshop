@@ -6,10 +6,18 @@ import DeliveryStopCard from "@/components/driver/DeliveryStopCard";
 import DeliveryProofDialog from "@/components/driver/DeliveryProofDialog";
 import DeliveryProofViewer from "@/components/driver/DeliveryProofViewer";
 import DriverInstallCard from "@/components/driver/DriverInstallCard";
-import { doc, runTransaction, where } from "firebase/firestore";
+import LocationSharingBar from "@/components/driver/LocationSharingBar";
+import {
+  deleteField,
+  doc,
+  runTransaction,
+  where,
+  type FieldValue,
+} from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import useAuthDisplayName from "@/hooks/useAuthDisplayName";
+import useDriverLocationSharing from "@/hooks/useDriverLocationSharing";
 import type { DeliveryRecord } from "@/types/business";
 import type {
   DeliveryProofInput,
@@ -94,6 +102,14 @@ export default function DriverDashboardPage() {
       ({ customerUid, driverUid, ...delivery }) => delivery,
     );
   }, [assigned.items, demo.items]);
+  const activeStopIds = useMemo(
+    () =>
+      route
+        .filter((stop) => stop.status === "In Progress")
+        .map((stop) => stop.id),
+    [route],
+  );
+  const locationSharing = useDriverLocationSharing(activeStopIds);
   const loading = !today || assigned.loading || demo.loading;
   const loadError = assigned.error || demo.error;
 
@@ -131,8 +147,9 @@ export default function DriverDashboardPage() {
   async function updateStop(
     deliveryId: string,
     expectedStatus: DriverStopStatus,
-    deliveryChanges: Record<string, string>,
+    deliveryChanges: Record<string, string | number | FieldValue>,
     orderStatus: "In Progress" | "Delivered",
+    now: string,
   ) {
     await runTransaction(db, async (transaction) => {
       const reference = doc(db, "deliveries", deliveryId);
@@ -155,7 +172,42 @@ export default function DriverDashboardPage() {
         ? await transaction.get(orderReference)
         : null;
 
-      transaction.update(reference, deliveryChanges);
+      // Stock leaves inventory only here: in the same transaction that marks
+      // the stop Delivered with proof. If any part fails, nothing is deducted,
+      // and a stop that is already Delivered was rejected above, so a load is
+      // never deducted twice.
+      const stockId = snapshot.data().stockId;
+      const stockQuantity = snapshot.data().stockQuantity;
+      const stockReference =
+        orderStatus === "Delivered" &&
+        typeof stockId === "string" &&
+        stockId &&
+        typeof stockQuantity === "number" &&
+        stockQuantity > 0
+          ? doc(db, "inventory", stockId)
+          : null;
+      const stockSnapshot = stockReference
+        ? await transaction.get(stockReference)
+        : null;
+
+      let changes = deliveryChanges;
+      if (stockReference) {
+        const onHand = stockSnapshot?.exists()
+          ? Number(stockSnapshot.data().quantity) || 0
+          : 0;
+        // Never take stock below zero; a shortfall shows up as
+        // stockDeducted < stockQuantity so the item can be recounted.
+        const deducted = Math.min(stockQuantity as number, Math.max(0, onHand));
+        changes = { ...deliveryChanges, stockDeducted: deducted };
+        if (stockSnapshot?.exists()) {
+          transaction.update(stockReference, {
+            quantity: onHand - deducted,
+            lastDeliveryId: deliveryId,
+          });
+        }
+      }
+
+      transaction.update(reference, changes);
 
       if (
         orderReference &&
@@ -164,10 +216,8 @@ export default function DriverDashboardPage() {
       ) {
         transaction.update(orderReference, {
           status: orderStatus,
-          updatedAt: deliveryChanges.updatedAt,
-          ...(orderStatus === "Delivered"
-            ? { deliveredAt: deliveryChanges.deliveredAt }
-            : {}),
+          updatedAt: now,
+          ...(orderStatus === "Delivered" ? { deliveredAt: now } : {}),
         });
       }
     });
@@ -188,6 +238,7 @@ export default function DriverDashboardPage() {
           trackingNote: "Your driver is on the way.",
         },
         "In Progress",
+        now,
       );
     } catch (error) {
       console.error("Could not start delivery.", error);
@@ -216,8 +267,11 @@ export default function DriverDashboardPage() {
           proofReceivedBy: proof.receivedBy,
           proofNote: proof.note,
           trackingNote: `Delivered and received by ${proof.receivedBy}.`,
+          // Stop showing the driver's position once the load is handed off.
+          driverLocation: deleteField(),
         },
         "Delivered",
+        now,
       );
       setProofStop(null);
     } catch (error) {
@@ -284,6 +338,13 @@ export default function DriverDashboardPage() {
       {loadError && <p role="alert">{loadError}</p>}
       {actionError && <p role="alert">{actionError}</p>}
       {loading && <p role="status">Loading assigned delivery stops…</p>}
+      <LocationSharingBar
+        status={locationSharing.status}
+        lastSent={locationSharing.lastSent}
+        activeStops={locationSharing.activeStops}
+        onPause={locationSharing.pause}
+        onResume={locationSharing.resume}
+      />
       {route.some((stop) => stop.id.startsWith("DEMO-")) && (
         <p className="driver-prototype-note" role="status">
           Demonstration route records are shown.

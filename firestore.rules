@@ -147,7 +147,28 @@ service cloud.firestore {
     }
 
     match /inventory/{sku} {
+      // A driver may take stock out only in the transaction that marks one
+      // of their own stops Delivered, only for that stop's stock item, and
+      // only by the amount recorded on the stop (stopping at zero).
+      function deliveryDeductsStock() {
+        let deliveryPath = /databases/$(database)/documents/deliveries/$(request.resource.data.lastDeliveryId);
+        let before = get(deliveryPath).data;
+        let after = getAfter(deliveryPath).data;
+        let deducted = after.get('stockDeducted', -1);
+        return before.driverUid == request.auth.uid
+          && before.status == 'In Progress'
+          && after.status == 'Delivered'
+          && before.get('stockId', '') == sku
+          && deducted is int
+          && deducted >= 0
+          && deducted <= before.stockQuantity
+          && request.resource.data.quantity == resource.data.quantity - deducted
+          && (deducted == before.stockQuantity
+            || request.resource.data.quantity == 0);
+      }
+
       allow read: if isYardStaff() || isSalesStaff();
+      allow get: if isDriver();
       allow create: if isAdmin()
         && request.resource.data.keys().hasAll([
           'name',
@@ -173,7 +194,15 @@ service cloud.firestore {
             'Outdoor yard',
             'Warehouse',
             'Kiln'
-          ]);
+          ])
+        || (isDriver()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'quantity',
+            'lastDeliveryId'
+          ])
+          && request.resource.data.lastDeliveryId is string
+          && request.resource.data.quantity is int
+          && deliveryDeductsStock());
       allow delete: if isAdmin();
     }
 
@@ -307,8 +336,50 @@ service cloud.firestore {
             && request.resource.data[field].size() <= maxLength);
       }
 
+      // Live GPS position shared by the driver's device.
+      function validLocation(location) {
+        return location is map
+          && location.keys().hasAll(['lat', 'lng', 'accuracy', 'at'])
+          && location.keys().hasOnly(['lat', 'lng', 'accuracy', 'at'])
+          && location.lat is number
+          && location.lat >= -90 && location.lat <= 90
+          && location.lng is number
+          && location.lng >= -180 && location.lng <= 180
+          && location.accuracy is number
+          && location.accuracy >= 0
+          && location.at is string
+          && location.at.size() <= 40;
+      }
+
+      function stockPath() {
+        return /databases/$(database)/documents/inventory/$(resource.data.stockId);
+      }
+
+      function stopHasStock() {
+        return resource.data.get('stockId', '') is string
+          && resource.data.get('stockId', '') != '';
+      }
+
+      // Stock is taken out only when a stop that carries stock becomes
+      // Delivered: stockDeducted is recorded once, and the inventory item
+      // must be written in the same transaction (unless it no longer exists).
+      function validStockUpdate(after) {
+        return ((after != 'Delivered' || !stopHasStock())
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['stockDeducted']))
+          || (after == 'Delivered'
+            && stopHasStock()
+            && request.resource.data.get('stockDeducted', null) is int
+            && ((exists(stockPath())
+                && get(stockPath()).data.get('lastDeliveryId', '') != deliveryId
+                && getAfter(stockPath()).data.get('lastDeliveryId', '') == deliveryId)
+              || (!exists(stockPath())
+                && request.resource.data.stockDeducted == 0)));
+      }
+
       // Ready -> In Progress -> Delivered. Delivered stops are final and
       // require a photo and the name of the person who received the load.
+      // A driver location may only be stored while the stop is In Progress,
+      // so it must be removed when the stop is delivered.
       function validDriverUpdate() {
         let before = resource.data.status;
         let after = request.resource.data.status;
@@ -320,13 +391,19 @@ service cloud.firestore {
             'trackingNote',
             'proofPhoto',
             'proofReceivedBy',
-            'proofNote'
+            'proofNote',
+            'driverLocation',
+            'stockDeducted'
           ])
           && before != 'Delivered'
           && ((before == 'Ready' && after in ['Ready', 'In Progress'])
             || (before == 'In Progress' && after in ['In Progress', 'Delivered']))
           && optionalString('trackingNote', 300)
           && optionalString('proofNote', 500)
+          && validStockUpdate(after)
+          && (!request.resource.data.keys().hasAny(['driverLocation'])
+            || (after == 'In Progress'
+              && validLocation(request.resource.data.driverLocation)))
           && (after != 'Delivered'
             || (request.resource.data.proofPhoto is string
               && request.resource.data.proofPhoto.matches('^data:image/jpeg;base64,.*')

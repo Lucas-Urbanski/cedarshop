@@ -98,6 +98,28 @@ export interface DriverDeliveryItem {
   unit: string;
 }
 
+/**
+ * The driver's last shared position, written to a delivery while it is
+ * In Progress and removed when it is delivered.
+ */
+export interface DriverLocation {
+  lat: number;
+  lng: number;
+  /** Accuracy radius in metres, as reported by the device. */
+  accuracy: number;
+  /** ISO timestamp of the reading. */
+  at: string;
+}
+
+export type LocationSharingStatus =
+  | "idle"
+  | "paused"
+  | "locating"
+  | "sharing"
+  | "denied"
+  | "unavailable"
+  | "error";
+
 export interface DriverDelivery {
   id: string;
   orderId: string;
@@ -117,6 +139,16 @@ export interface DriverDelivery {
   proofPhoto?: string;
   proofReceivedBy?: string;
   proofNote?: string;
+  driverLocation?: DriverLocation;
+  /** Inventory SKU taken out of stock when this stop is delivered. */
+  stockId?: string;
+  /** Pieces to take out of stock on delivery. */
+  stockQuantity?: number;
+  /**
+   * Pieces actually taken out of stock, written once when the stop is
+   * delivered. Lower than stockQuantity if stock ran out.
+   */
+  stockDeducted?: number;
 }
 
 export type DriverStatusFilter = "All stops" | DriverStopStatus;
@@ -268,6 +300,7 @@ export interface Delivery {
   proofPhoto?: string;
   proofReceivedBy?: string;
   proofNote?: string;
+  driverLocation?: DriverLocation;
 }
 
 export interface SignInFormValues {

@@ -21,6 +21,8 @@ export interface CustomerOrderRecord extends Order {
   deliveryAddress: string;
   notes: string;
   createdAt: string;
+  /** Catalogue SKU the customer picked; absent for special requests. */
+  productSku?: string;
   /** Set when an administrator schedules this order for delivery. */
   deliveryId?: string;
   updatedAt?: string;
