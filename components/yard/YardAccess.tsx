@@ -35,7 +35,7 @@ function YardShell({ children }: ChildrenProps) {
     // The yard workspace is the offline-capable part of the app.
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker
-        .register("/yardServiceWorker.js", { scope: "/yard/" })
+        .register("/yard/yardServiceWorker.js", { scope: "/yard/" })
         .catch((error: unknown) => {
           console.error("Could not register the yard service worker.", error);
         });

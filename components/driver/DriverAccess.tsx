@@ -49,7 +49,7 @@ function DriverShell({ children }: ChildrenProps) {
       "serviceWorker" in navigator
     ) {
       navigator.serviceWorker
-        .register("/driverServiceWorker.js", { scope: "/driver/" })
+        .register("/driver/driverServiceWorker.js", { scope: "/driver/" })
         .catch((error: unknown) => {
           console.error("Could not register the driver service worker.", error);
         });

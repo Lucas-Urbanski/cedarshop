@@ -84,22 +84,19 @@ workspace shows the latest 50 saved calculations, including the target used.
 ## Live delivery tracking
 
 The driver dashboard writes GPS updates to the assigned in-progress delivery.
-Customers can open **Track Delivery** in the portal to see the driver's
-location, route, and estimated arrival. Address geocoding and route calculation
-run in the `updateDeliveryRoute` Firebase callable function so the
-OpenRouteService key is never included in the static web or Tauri bundle.
+Customers can open **Track Delivery** in the portal to see the driver's live
+location. Arrival time is estimated in the browser from the straight-line
+distance between the driver and the destination at an assumed average speed, so
+tracking needs no backend service and runs on the Firebase Spark plan.
 
-Set the `ORS_API_KEY` Firebase Functions secret before deployment, then deploy
-the backend and Firestore rules:
+Deploy the Firestore rules on their own:
 
 ```bash
-firebase functions:secrets:set ORS_API_KEY --project cedarshoplms
-firebase deploy --only functions,firestore:rules --project cedarshoplms
+firebase deploy --only firestore:rules --project cedarshoplms
 ```
 
-For local development, create the ignored `functions/.secret.local` file with
-an `ORS_API_KEY` entry, enable `NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true`, and
-run `npm run emulators`. The Functions emulator uses port `5001`.
+For local development, enable `NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true` and run
+`npm run emulators` for the Auth and Firestore emulators.
 
 To run the calculation tests:
 

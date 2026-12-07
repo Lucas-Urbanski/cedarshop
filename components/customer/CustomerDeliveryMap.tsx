@@ -21,6 +21,42 @@ function isCoordinates(value: unknown): value is Coordinates {
   );
 }
 
+// Routing needs a paid service, so the arrival estimate is straight-line
+// distance at a conservative average speed.
+const AVERAGE_SPEED_KMH = 40;
+
+function distanceKm(from: Coordinates, to: Coordinates) {
+  const earthRadiusKm = 6371;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const deltaLat = toRadians(to.lat - from.lat);
+  const deltaLng = toRadians(to.lng - from.lng);
+  const haversine =
+    Math.sin(deltaLat / 2) ** 2 +
+    Math.cos(toRadians(from.lat)) *
+      Math.cos(toRadians(to.lat)) *
+      Math.sin(deltaLng / 2) ** 2;
+
+  return 2 * earthRadiusKm * Math.asin(Math.sqrt(haversine));
+}
+
+function estimateMinutes(data: DocumentData | undefined) {
+  if (!data) return null;
+
+  const recorded = data.etaSeconds;
+  if (typeof recorded === "number" && Number.isFinite(recorded)) {
+    return Math.max(1, Math.round(recorded / 60));
+  }
+
+  const driver = isCoordinates(data.driverLocation) ? data.driverLocation : null;
+  const destination = isCoordinates(data.destinationLocation)
+    ? data.destinationLocation
+    : null;
+  if (!driver || !destination) return null;
+
+  const minutes = (distanceKm(driver, destination) / AVERAGE_SPEED_KMH) * 60;
+  return minutes > 0 ? Math.max(1, Math.round(minutes)) : null;
+}
+
 export default function CustomerDeliveryMap({
   deliveryId,
 }: CustomerDeliveryMapProps) {
@@ -134,12 +170,7 @@ export default function CustomerDeliveryMap({
       doc(db, "deliveries", deliveryId),
       (snapshot) => {
         latestData = snapshot.data();
-        const etaSeconds = latestData?.etaSeconds;
-        setEtaMinutes(
-          typeof etaSeconds === "number"
-            ? Math.max(1, Math.round(etaSeconds / 60))
-            : null,
-        );
+        setEtaMinutes(estimateMinutes(latestData));
         setMapError("");
         updateMap();
       },

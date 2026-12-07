@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "@/utils/firebase";
-import { updateDeliveryRoute } from "@/utils/route/route";
 import type {
   Coordinates,
   TrackingError,
@@ -13,7 +12,6 @@ import type {
 // actually moved or enough time has passed.
 const WRITE_INTERVAL_MS = 15_000;
 const MIN_MOVE_METERS = 20;
-const ROUTE_INTERVAL_MS = 60_000;
 
 function metersBetween(from: Coordinates, to: Coordinates) {
   const earthRadius = 6_371_000;
@@ -42,7 +40,6 @@ export function useDriverTracking({ deliveryId, isActive }: TrackingOptions) {
 
     let active = true;
     let lastWriteAt = 0;
-    let lastRouteAt = 0;
     let lastSent: Coordinates | null = null;
 
     const reportError = (caught: unknown, fallback: string) => {
@@ -85,14 +82,6 @@ export function useDriverTracking({ deliveryId, isActive }: TrackingOptions) {
         .catch((caught: unknown) =>
           reportError(caught, "The driver's location could not be updated."),
         );
-
-      if (now - lastRouteAt < ROUTE_INTERVAL_MS) return;
-
-      lastRouteAt = now;
-      void updateDeliveryRoute({ deliveryId, origin: { lng, lat } }).catch(
-        (caught: unknown) =>
-          reportError(caught, "The delivery route could not be updated."),
-      );
     };
 
     const watchId = navigator.geolocation.watchPosition(
