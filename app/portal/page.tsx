@@ -454,7 +454,7 @@ export default function OrdersPage() {
                   <strong>Status:</strong> {selectedOrder.status}
                 </p>
                 {selectedOrder.quoteRejectionReason && <p><strong>Rejection reason:</strong> {selectedOrder.quoteRejectionReason}</p>}
-                {selectedOrder.paymentMode === "demo" && <p><strong>Payment:</strong> Demo only — no money charged.</p>}
+                {selectedOrder.paymentMode === "demo" && <p><strong>Payment:</strong> Demo only, no money charged.</p>}
               </div>
 
               <QuoteResponseActions status={selectedOrder.status} saving={saving} onAccept={() => respondToQuote("accept")} onReject={(reason) => respondToQuote("reject", reason)} onSimulatePayment={() => respondToQuote("simulate-payment")} />

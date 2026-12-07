@@ -325,7 +325,7 @@ export default function SalesDashboard() {
             <p>Email: {savedQuote.customerEmail || "Not provided"}</p>
             <ul className="my-3 space-y-1 text-sm">
               {savedQuote.items.map((item) => (
-                <li key={item.sku}>{item.name} ({item.sku}) — {item.quantity} × {money(item.unitPrice)}</li>
+                <li key={item.sku}>{item.name} ({item.sku}), {item.quantity} × {money(item.unitPrice)}</li>
               ))}
             </ul>
             <p>Subtotal: {money(savedQuote.subtotal)}</p>

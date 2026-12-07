@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// The Cedar Shop Lumber Management System — Firestore rules.
+// The Cedar Shop Lumber Management System, Firestore rules.
 // Data collections are explicitly matched below; all others are denied.
 // Any collection without a match block below is denied by default.
 

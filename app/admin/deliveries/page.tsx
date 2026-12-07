@@ -352,7 +352,7 @@ export default function AdminDeliveriesPage() {
                 <tr key={order.id} className="border-t border-[var(--border)]">
                   <td className="py-3 pr-4 font-semibold">
                     {displayOrderId(order.id)}
-                    {order.paymentMode === "demo" && <div className="text-xs text-amber-700">Demo payment — no charge</div>}
+                    {order.paymentMode === "demo" && <div className="text-xs text-amber-700">Demo payment, no charge</div>}
                   </td>
                   <td className="py-3 pr-4">
                     {order.quantity} {order.unit} · {order.items}

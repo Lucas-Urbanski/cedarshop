@@ -99,7 +99,7 @@ export default function WeightPage() {
             Product
             <select value={productId} onChange={(event) => { setProductId(event.target.value); setResult(null); setError(""); }} required disabled={saving || loading || !!productsError}>
               <option value="">{loading ? "Loading products…" : "Select a product"}</option>
-              {products.map((item) => <option key={item.id} value={item.id}>{item.id} — {item.name}</option>)}
+              {products.map((item) => <option key={item.id} value={item.id}>{item.id}, {item.name}</option>)}
             </select>
           </label>
           {productsError && <p role="alert" className="yard-form-error">{productsError}</p>}

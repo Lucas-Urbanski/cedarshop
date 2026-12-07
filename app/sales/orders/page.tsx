@@ -351,7 +351,7 @@ export default function SalesOrdersPage() {
               name="items"
               required
               maxLength={1000}
-              placeholder="Cedar 2x4 — 8 ft"
+              placeholder="Cedar 2x4 - 8 ft"
               value={orderItems}
               onChange={(event) => setOrderItems(event.target.value)}
               className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-[var(--text-primary)]"
@@ -487,7 +487,7 @@ export default function SalesOrdersPage() {
         <h2 className="font-semibold">Rejected quotes</h2>
         {rejectedOrders.error && <p role="alert">{rejectedOrders.error}</p>}
         {!rejectedOrders.loading && rejectedOrders.items.length === 0 && <p className="mt-2 text-sm">No rejected quotes.</p>}
-        {rejectedOrders.items.map((order) => <p key={order.id} className="mt-3 text-sm"><strong>{displayOrderId(order.id)}</strong> — {order.items}: {order.quoteRejectionReason || "No reason provided"}</p>)}
+        {rejectedOrders.items.map((order) => <p key={order.id} className="mt-3 text-sm"><strong>{displayOrderId(order.id)}</strong>, {order.items}: {order.quoteRejectionReason || "No reason provided"}</p>)}
       </section>
 
       {selectedOrder && (
