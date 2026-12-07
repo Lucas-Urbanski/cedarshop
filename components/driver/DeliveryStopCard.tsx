@@ -1,6 +1,7 @@
-import { Camera, Check, Clock3, Image as ImageIcon, MapPin, Package, Phone, Truck } from "lucide-react";
+import { Camera, Check, Clock3, Image as ImageIcon, MapPin, Navigation, Package, Phone, Truck } from "lucide-react";
 import type { DeliveryStopCardProps } from "@/types/types";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
+import { navigationUrl } from "@/utils/driverNavigation";
 
 export default function DeliveryStopCard({
   delivery,
@@ -92,15 +93,31 @@ export default function DeliveryStopCard({
           </button>
         )}
         {delivery.status === "In Progress" && (
-          <button
-            type="button"
-            className="driver-complete-button"
-            onClick={() => onCompleteDelivery(delivery)}
-            disabled={disabled}
-          >
-            <Camera size={17} aria-hidden="true" />
-            Mark delivered
-          </button>
+          <div className="driver-stop-action-group">
+            {/* Shown only once the stop is saved as In Progress, so
+                navigation never starts for a stop that failed to start. */}
+            {delivery.address.trim() && (
+              <a
+                className="driver-complete-button"
+                href={navigationUrl(delivery.address, delivery.city)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Navigate to ${delivery.address}, ${delivery.city}`}
+              >
+                <Navigation size={17} aria-hidden="true" />
+                Navigate
+              </a>
+            )}
+            <button
+              type="button"
+              className="driver-secondary-button"
+              onClick={() => onCompleteDelivery(delivery)}
+              disabled={disabled}
+            >
+              <Camera size={17} aria-hidden="true" />
+              Mark delivered
+            </button>
+          </div>
         )}
         {delivery.status === "Delivered" && (
           <button
