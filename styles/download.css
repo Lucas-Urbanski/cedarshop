@@ -5,8 +5,40 @@
 }
 
 .download-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   max-width: none;
   margin-bottom: 30px;
+}
+
+.download-back-button {
+  display: inline-flex;
+  min-height: 40px;
+  flex: none;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.download-back-button:hover {
+  border-color: var(--border-hover);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+.download-back-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .download-card-label {
@@ -17,7 +49,7 @@
 }
 
 .download-heading h1 {
-  margin: 8px 0 10px;
+  margin: 0;
   font-size: clamp(1.8rem, 4vw, 2.5rem);
   letter-spacing: -0.035em;
 }

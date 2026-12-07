@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
   ArrowUpRight,
   Check,
@@ -96,6 +97,9 @@ export default function DownloadPage() {
     <main className="download-page">
       <header className="download-heading">
         <h1>Take Cedar Shop with you</h1>
+        <Link href="/" className="download-back-button">
+          Back
+        </Link>
       </header>
 
       <div className="download-options">

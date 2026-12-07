@@ -453,35 +453,37 @@ export default function InventoryPage() {
             className="sm:max-w-xs"
           />
 
-          <select
-            aria-label="Filter storage location"
-            value={location}
-            onChange={(event) => setLocation(event.target.value)}
-          >
-            {["All locations", "Outdoor yard", "Warehouse", "Kiln"].map(
-              (area) => (
-                <option key={area}>{area}</option>
-              ),
-            )}
-          </select>
+          <div className="yard-toolbar-actions">
+            <select
+              aria-label="Filter storage location"
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+            >
+              {["All locations", "Outdoor yard", "Warehouse", "Kiln"].map(
+                (area) => (
+                  <option key={area}>{area}</option>
+                ),
+              )}
+            </select>
 
-          <button
-            className={`yard-button secondary ${lowOnly ? "selected" : ""}`}
-            aria-pressed={lowOnly}
-            onClick={() => setLowOnly(!lowOnly)}
-          >
-            <SlidersHorizontal size={16} />
-            Low stock
-          </button>
+            <button
+              className={`yard-button secondary ${lowOnly ? "selected" : ""}`}
+              aria-pressed={lowOnly}
+              onClick={() => setLowOnly(!lowOnly)}
+            >
+              <SlidersHorizontal size={16} />
+              Low stock
+            </button>
 
-          <button
-            className="yard-button"
-            type="button"
-            onClick={() => setAddingInventory(true)}
-          >
-            <Plus size={17} />
-            Add inventory
-          </button>
+            <button
+              className="yard-button"
+              type="button"
+              onClick={() => setAddingInventory(true)}
+            >
+              <Plus size={17} />
+              Add inventory
+            </button>
+          </div>
         </div>
 
         <div className="yard-section-head">
