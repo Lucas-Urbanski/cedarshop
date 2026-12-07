@@ -1,8 +1,8 @@
 import { after, before, beforeEach, test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
-import { calculateWeight } from "../utils/weightCalculation.ts";
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { calculateWeight } from "../weightCalculation.ts";
 
 let environment;
 const user = (uid) => environment.authenticatedContext(uid, { email_verified: true }).firestore();
@@ -23,6 +23,7 @@ beforeEach(async () => {
       setDoc(doc(db, "users", "floor"), { role: "floorstaff", authorized: true }),
       setDoc(doc(db, "users", "sales"), { role: "salesstaff", authorized: true }),
       setDoc(doc(db, "users", "customer"), { role: "customer", authorized: true }),
+      setDoc(doc(db, "users", "driver"), { role: "driver", authorized: true }),
       setDoc(doc(db, "products", "CED-001"), { name: "Cedar", price: 12, targetMoistureContent: 12, isDemo: true }),
       setDoc(doc(db, "yardWorkOrders", "WO-001"), { title: "Cut", status: "Queued", quantity: 1, createdBy: "floor", updatedAt: "2026-12-01" }),
     ]);
@@ -36,6 +37,29 @@ function record(createdBy = "floor") {
   return {
     productId: "CED-001", ...inputs, ...calculateWeight(inputs), weightUnit: "kg",
     inputSource: "manual", formulaVersion: "dry-basis-v1", createdBy, createdAt: serverTimestamp(),
+  };
+}
+
+function delivery(overrides = {}) {
+  return {
+    orderId: "CS-ORDER-1",
+    orderDocId: "order-1",
+    customer: "Customer",
+    phone: "",
+    address: "1 Main Street",
+    city: "Calgary",
+    scheduledTime: "9:00 AM",
+    status: "In Progress",
+    items: [{ name: "Cedar", quantity: 3, unit: "pieces" }],
+    customerUid: "customer",
+    driverUid: "driver",
+    driverName: "Driver",
+    deliveryDate: "2026-12-06",
+    itemsSummary: "3 pieces Cedar",
+    trackingNote: "Your driver is on the way.",
+    createdAt: "2026-12-06T12:00:00.000Z",
+    updatedAt: "2026-12-06T12:00:00.000Z",
+    ...overrides,
   };
 }
 
@@ -93,4 +117,141 @@ test("sales staff and administrators can create their own quotes with optional e
   await assertSucceeds(setDoc(doc(user("admin"), "salesQuotes", "admin-quote"), quote("admin")));
   await assertFails(setDoc(doc(user("customer"), "salesQuotes", "customer-quote"), quote("customer")));
   await assertFails(setDoc(doc(user("admin"), "salesQuotes", "wrong-author"), quote("sales")));
+});
+
+test("assigned drivers may share only valid locations on their own active stops", async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await Promise.all([
+      setDoc(doc(db, "deliveries", "driver-stop"), delivery()),
+      setDoc(
+        doc(db, "deliveries", "other-stop"),
+        delivery({ driverUid: "another-driver" }),
+      ),
+    ]);
+  });
+
+  const db = user("driver");
+  const ownStop = doc(db, "deliveries", "driver-stop");
+  await assertSucceeds(
+    updateDoc(ownStop, {
+      driverLocation: {
+        lat: 51.05,
+        lng: -114.07,
+        accuracy: 10,
+        at: "2026-12-06T12:05:00.000Z",
+      },
+    }),
+  );
+  await assertSucceeds(
+    updateDoc(ownStop, {
+      driverLocation: {
+        lat: 51.05,
+        lng: -114.07,
+        heading: 90,
+        speed: 5,
+        updatedAt: serverTimestamp(),
+      },
+    }),
+  );
+  await assertFails(
+    updateDoc(ownStop, {
+      driverLocation: {
+        lat: 91,
+        lng: -114.07,
+        accuracy: 10,
+        at: "2026-12-06T12:06:00.000Z",
+      },
+    }),
+  );
+  await assertFails(
+    updateDoc(doc(db, "deliveries", "other-stop"), {
+      driverLocation: {
+        lat: 51.05,
+        lng: -114.07,
+        accuracy: 10,
+        at: "2026-12-06T12:06:00.000Z",
+      },
+    }),
+  );
+});
+
+test("driver completion deducts linked stock once in the same transaction", async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await Promise.all([
+      setDoc(doc(db, "orders", "order-1"), {
+        customerUid: "customer",
+        deliveryId: "delivery-1",
+        status: "In Progress",
+      }),
+      setDoc(
+        doc(db, "deliveries", "delivery-1"),
+        delivery({
+          orderDocId: "order-1",
+          stockId: "CED-001",
+          stockQuantity: 3,
+          driverLocation: {
+            lat: 51.05,
+            lng: -114.07,
+            accuracy: 10,
+            at: "2026-12-06T12:05:00.000Z",
+          },
+        }),
+      ),
+      setDoc(doc(db, "inventory", "CED-001"), {
+        name: "Cedar",
+        location: "Warehouse",
+        quantity: 2,
+        minimum: 0,
+      }),
+    ]);
+  });
+
+  const db = user("driver");
+  const orderRef = doc(db, "orders", "order-1");
+  const deliveryRef = doc(db, "deliveries", "delivery-1");
+  const stockRef = doc(db, "inventory", "CED-001");
+  await assertSucceeds(getDoc(orderRef));
+
+  await assertSucceeds(
+    runTransaction(db, async (transaction) => {
+      const deliverySnapshot = await transaction.get(deliveryRef);
+      const orderSnapshot = await transaction.get(orderRef);
+      const stockSnapshot = await transaction.get(stockRef);
+      if (
+        !deliverySnapshot.exists() ||
+        !orderSnapshot.exists() ||
+        !stockSnapshot.exists()
+      ) {
+        throw new Error("Seed records are missing.");
+      }
+
+      const now = "2026-12-06T12:10:00.000Z";
+      transaction.update(deliveryRef, {
+        status: "Delivered",
+        updatedAt: now,
+        deliveredAt: now,
+        proofPhoto: "data:image/jpeg;base64,AA==",
+        proofReceivedBy: "Customer",
+        proofNote: "",
+        trackingNote: "Delivered and received by Customer.",
+        driverLocation: deleteField(),
+        stockDeducted: 2,
+      });
+      transaction.update(orderRef, {
+        status: "Delivered",
+        updatedAt: now,
+        deliveredAt: now,
+      });
+      transaction.update(stockRef, {
+        quantity: 0,
+        lastDeliveryId: "delivery-1",
+      });
+    }),
+  );
+
+  await assertFails(
+    updateDoc(stockRef, { quantity: 0, lastDeliveryId: "delivery-1" }),
+  );
 });

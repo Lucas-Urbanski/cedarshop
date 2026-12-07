@@ -176,7 +176,8 @@ service cloud.firestore {
           'dryWeightPerUnitLbs',
           'moisturePercent',
           'isGreenStock',
-          'active'
+          'active',
+          'lastDeliveryId'
         ])
         && (!data.keys().hasAny(['sku']) || data.sku == sku)
         && isFilledText(data.name, 120)
@@ -201,7 +202,8 @@ service cloud.firestore {
           || (data.keys().hasAll(['dryWeightPerUnitLbs', 'moisturePercent'])
             && data.dryWeightPerUnitLbs > 0))
         && (!data.keys().hasAny(['isGreenStock']) || data.isGreenStock is bool)
-        && (!data.keys().hasAny(['active']) || data.active is bool);
+        && (!data.keys().hasAny(['active']) || data.active is bool)
+        && optionalText(data, 'lastDeliveryId', 128);
     }
 
     function lossReportIsValid() {
@@ -357,6 +359,26 @@ service cloud.firestore {
     }
 
     match /inventory/{sku} {
+      // A driver may take stock out only in the transaction that marks one
+      // of their own stops Delivered, only for that stop's stock item, and
+      // only by the amount recorded on the stop (stopping at zero).
+      function deliveryDeductsStock() {
+        let deliveryPath = /databases/$(database)/documents/deliveries/$(request.resource.data.lastDeliveryId);
+        let before = get(deliveryPath).data;
+        let after = getAfter(deliveryPath).data;
+        let deducted = after.get('stockDeducted', -1);
+        return before.driverUid == request.auth.uid
+          && before.status == 'In Progress'
+          && after.status == 'Delivered'
+          && before.get('stockId', '') == sku
+          && deducted is int
+          && deducted >= 0
+          && deducted <= before.stockQuantity
+          && request.resource.data.quantity == resource.data.quantity - deducted
+          && (deducted == before.stockQuantity
+            || request.resource.data.quantity == 0);
+      }
+
       allow get, list: if signedIn();
 
       allow create: if (isYardStaff() || isSalesStaff())
@@ -373,12 +395,11 @@ service cloud.firestore {
             'moisturePercent'
           ])
           && stockShapeIsValid(sku))
-        // A driver may only draw stock down when their own delivery completes.
         || (isDriver()
-          && changesOnly(['quantity', 'reserved'])
-          && stockShapeIsValid(sku)
-          && request.resource.data.quantity <= resource.data.quantity
-          && request.resource.data.reserved <= resource.data.reserved);
+          && changesOnly(['quantity', 'lastDeliveryId'])
+          && isFilledText(request.resource.data.lastDeliveryId, 128)
+          && wholeNumber(request.resource.data.quantity, 0, 1000000)
+          && deliveryDeductsStock());
 
       allow delete: if isAdmin();
     }
@@ -530,17 +551,33 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
+      // The delivery an administrator linked to this order, if any.
+      function linkedDeliveryPath() {
+        return /databases/$(database)/documents/deliveries/$(resource.data.deliveryId);
+      }
+
+      // Drivers can read only orders linked to a delivery assigned to them.
+      function isAssignedDriver() {
+        return isDriver()
+          && resource.data.get('deliveryId', '') is string
+          && resource.data.get('deliveryId', '') != ''
+          && get(linkedDeliveryPath()).data.driverUid == request.auth.uid
+          && get(linkedDeliveryPath()).data.orderDocId == orderId;
+      }
+
       // The yard needs the orders it has to build, and nothing else.
       allow get, list: if isAdmin()
         || isSalesStaff()
         || (isFloorStaff()
           && resource.data.status in ['In Progress', 'Ready'])
         || customerOwns();
+      allow get: if isAssignedDriver();
       // Customers create their own requests; sales staff and administrators
       // also create them for phone, jobsite and bulk orders.
-      allow create: if (request.resource.data.customerUid == request.auth.uid
-          || isSalesStaff()
-          || isAdmin())
+      allow create: if ((isCustomer()
+          && request.resource.data.customerUid == request.auth.uid)
+        || isSalesStaff()
+        || isAdmin())
         && request.resource.data.status == 'Pending'
         && request.resource.data.total == 0
         && orderDraftIsValid()
@@ -617,6 +654,78 @@ service cloud.firestore {
     }
 
     match /deliveries/{deliveryId} {
+      // Live GPS position shared by the driver's device while In Progress.
+      function validLocation(location) {
+        return location is map
+          && (
+            (location.keys().hasAll(['lat', 'lng', 'accuracy', 'at'])
+              && location.keys().hasOnly(['lat', 'lng', 'accuracy', 'at'])
+              && location.lat is number
+              && location.lat >= -90 && location.lat <= 90
+              && location.lng is number
+              && location.lng >= -180 && location.lng <= 180
+              && location.accuracy is number
+              && location.accuracy >= 0
+              && isFilledText(location.at, 40))
+            || (location.keys().hasAll([
+                'lat',
+                'lng',
+                'heading',
+                'speed',
+                'updatedAt'
+              ])
+              && location.keys().hasOnly([
+                'lat',
+                'lng',
+                'heading',
+                'speed',
+                'updatedAt'
+              ])
+              && location.lat is number
+              && location.lat >= -90 && location.lat <= 90
+              && location.lng is number
+              && location.lng >= -180 && location.lng <= 180
+              && location.heading is number
+              && location.heading >= 0 && location.heading <= 360
+              && location.speed is number
+              && location.speed >= 0
+              && location.updatedAt == request.time));
+      }
+
+      // A location may only be stored while the stop is In Progress, so it
+      // must be removed when the stop is delivered.
+      function locationAllowed() {
+        return !request.resource.data.keys().hasAny(['driverLocation'])
+          || (request.resource.data.status == 'In Progress'
+            && validLocation(request.resource.data.driverLocation));
+      }
+
+      function stockPath() {
+        return /databases/$(database)/documents/inventory/$(resource.data.stockId);
+      }
+
+      function stopHasStock() {
+        return resource.data.get('stockId', '') is string
+          && resource.data.get('stockId', '') != '';
+      }
+
+      // Stock is taken out only when a stop that carries stock becomes
+      // Delivered: stockDeducted is recorded once, and the inventory item
+      // must be written in the same transaction (unless it no longer exists).
+      function validStockUpdate() {
+        let after = request.resource.data.status;
+        return ((after != 'Delivered' || !stopHasStock())
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['stockDeducted']))
+          || (after == 'Delivered'
+            && stopHasStock()
+            && request.resource.data.get('stockDeducted', null) is int
+            && ((exists(stockPath())
+                && get(stockPath()).data.get('lastDeliveryId', '') != deliveryId
+                && getAfter(stockPath()).data.get('lastDeliveryId', '') == deliveryId)
+              || (!exists(stockPath())
+                && request.resource.data.stockDeducted == 0)));
+      }
+
       allow get, list: if isAdmin()
         || (isCustomer() && resource.data.customerUid == request.auth.uid)
         || (isDriver()
@@ -658,7 +767,10 @@ service cloud.firestore {
         && isFilledText(request.resource.data.itemsSummary, 1000)
         && isFilledText(request.resource.data.trackingNote, 500)
         && isFilledText(request.resource.data.createdAt, 40)
-        && isFilledText(request.resource.data.updatedAt, 40);
+        && isFilledText(request.resource.data.updatedAt, 40)
+        && (!request.resource.data.keys().hasAny(['stockId', 'stockQuantity'])
+          || (isValidSku(request.resource.data.stockId)
+            && wholeNumber(request.resource.data.stockQuantity, 1, 1000000)));
       allow delete: if isAdmin();
       allow update: if isAdmin()
         || (isDriver()
@@ -672,10 +784,20 @@ service cloud.firestore {
             'trackingNote',
             'proofPhoto',
             'proofReceivedBy',
-            'proofNote'
+            'proofNote',
+            'driverLocation',
+            'stockDeducted'
           ])
-          && isFilledText(request.resource.data.updatedAt, 40)
-          && ((resource.data.status == 'Ready'
+          // Location-only updates leave updatedAt alone (seeded demo stops
+          // may not have one).
+          && (changesOnly(['driverLocation'])
+            || isFilledText(request.resource.data.updatedAt, 40))
+          && locationAllowed()
+          && validStockUpdate()
+          && ((resource.data.status == 'In Progress'
+              && request.resource.data.status == 'In Progress'
+              && changesOnly(['driverLocation']))
+            || (resource.data.status == 'Ready'
               && request.resource.data.status == 'In Progress'
               && isFilledText(request.resource.data.startedAt, 40)
               && isText(request.resource.data.trackingNote, 500))
@@ -685,41 +807,7 @@ service cloud.firestore {
               && isFilledText(request.resource.data.proofPhoto, 500000)
               && isFilledText(request.resource.data.proofReceivedBy, 120)
               && isText(request.resource.data.proofNote, 600)
-              && isText(request.resource.data.trackingNote, 500))))
-        || (isDriver()
-          && (resource.data.driverUid == request.auth.uid
-            || resource.data.isDemo == true)
-          && resource.data.status == 'In Progress'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'driverLocation'
-          ])
-          && request.resource.data.driverLocation is map
-          && request.resource.data.driverLocation.keys().hasAll([
-            'lat',
-            'lng',
-            'heading',
-            'speed',
-            'updatedAt'
-          ])
-          && request.resource.data.driverLocation.keys().hasOnly([
-            'lat',
-            'lng',
-            'heading',
-            'speed',
-            'updatedAt'
-          ])
-          && request.resource.data.driverLocation.lat is number
-          && request.resource.data.driverLocation.lat >= -90
-          && request.resource.data.driverLocation.lat <= 90
-          && request.resource.data.driverLocation.lng is number
-          && request.resource.data.driverLocation.lng >= -180
-          && request.resource.data.driverLocation.lng <= 180
-          && request.resource.data.driverLocation.heading is number
-          && request.resource.data.driverLocation.heading >= 0
-          && request.resource.data.driverLocation.heading <= 360
-          && request.resource.data.driverLocation.speed is number
-          && request.resource.data.driverLocation.speed >= 0
-          && request.resource.data.driverLocation.updatedAt == request.time);
+              && isText(request.resource.data.trackingNote, 500))));
     }
 
     match /salesQuotes/{quoteId} {

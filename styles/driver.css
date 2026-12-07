@@ -1525,3 +1525,51 @@
     flex: 1;
   }
 }
+
+/* ---------- Live location sharing ---------- */
+
+.driver-location-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.driver-location-bar.is-warning {
+  border-color: #bc852b60;
+  border-left-color: #bc852b;
+  background: #bc852b20;
+}
+
+.driver-location-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.driver-location-bar.is-warning .driver-location-icon {
+  color: #bc852b;
+}
+
+.driver-location-bar p {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.driver-location-bar p strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.driver-location-bar button {
+  flex: none;
+}

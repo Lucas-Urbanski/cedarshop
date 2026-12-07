@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-cedarshop-rules \"node --test tests/firestore.rules.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-cedarshop-rules \"node --test utils/tests/firestore.rules.test.mjs\""
   },
   "dependencies": {
     "@hookform/resolvers": "^6.0.2",

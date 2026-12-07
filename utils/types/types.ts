@@ -179,7 +179,27 @@ export interface DriverDelivery {
   proofPhoto?: string;
   proofReceivedBy?: string;
   proofNote?: string;
+  driverLocation?: DriverLocation;
+  stockId?: string;
+  stockQuantity?: number;
+  stockDeducted?: number;
 }
+
+export interface DriverLocation {
+  lat: number;
+  lng: number;
+  accuracy: number;
+  at: string;
+}
+
+export type LocationSharingStatus =
+  | "idle"
+  | "paused"
+  | "locating"
+  | "sharing"
+  | "denied"
+  | "unavailable"
+  | "error";
 
 export interface Coordinates {
   lat: number;

@@ -9,13 +9,14 @@ import {
   where,
 } from "firebase/firestore";
 
+import LiveLocationMap from "@/components/delivery/LiveLocationMap";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type {
   CustomerOrderRecord,
   DeliveryRecord,
   DriverProfile,
   Identified,
-  ScheduleForm,
+  InventoryRecord,
 } from "@/utils/types/types";
 import {
   cardClass,
@@ -36,6 +37,9 @@ const timeWindows = [
 
 const driverRoleValues = ["Driver", "driver"];
 
+/** Order units that map one-to-one onto inventory pieces. */
+const countableUnits = ["pieces", "sheets"];
+
 const statusStyles: Record<string, string> = {
   Ready: "border-amber-500/30 bg-amber-500/10 text-[var(--warning)]",
   "In Progress": "border-sky-500/30 bg-sky-500/10 text-sky-500",
@@ -53,6 +57,19 @@ function localToday() {
     .slice(0, 10);
 }
 
+interface ScheduleForm {
+  driverUid: string;
+  deliveryDate: string;
+  scheduledTime: string;
+  customer: string;
+  phone: string;
+  address: string;
+  city: string;
+  instructions: string;
+  /** Inventory SKU to take out of stock on delivery; "" leaves stock alone. */
+  stockId: string;
+  stockQuantity: string;
+}
 export default function AdminDeliveriesPage() {
   const pendingFilters = useMemo(
     () => [where("status", "==", "Ready")],
@@ -71,6 +88,7 @@ export default function AdminDeliveriesPage() {
     driverFilters,
   );
   const deliveries = useFirestoreCollection<DeliveryRecord>("deliveries");
+  const inventory = useFirestoreCollection<InventoryRecord>("inventory");
 
   const [schedulingOrder, setSchedulingOrder] =
     useState<Identified<CustomerOrderRecord> | null>(null);
@@ -80,6 +98,10 @@ export default function AdminDeliveriesPage() {
   const [message, setMessage] = useState("");
   const [proofDelivery, setProofDelivery] =
     useState<Identified<DeliveryRecord> | null>(null);
+  const [trackingId, setTrackingId] = useState<string | null>(null);
+  // Read from live data so the map moves while the dialog is open.
+  const trackingDelivery =
+    deliveries.items.find((delivery) => delivery.id === trackingId) ?? null;
 
   const unscheduledOrders = orders.items
     .filter((order) => !order.deliveryId)
@@ -102,6 +124,9 @@ export default function AdminDeliveriesPage() {
     setError("");
     setMessage("");
     setSchedulingOrder(order);
+    const stock =
+      inventory.items.find((item) => item.id === order.sku) ??
+      inventory.items.find((item) => item.name === order.productType);
     const initial: ScheduleForm = {
       driverUid: drivers.items[0]?.id ?? "",
       deliveryDate:
@@ -114,6 +139,11 @@ export default function AdminDeliveriesPage() {
       address: order.deliveryAddress ?? "",
       city: "",
       instructions: order.notes ?? "",
+      stockId: stock?.id ?? "",
+      stockQuantity:
+        stock && countableUnits.includes(order.unit)
+          ? String(order.quantity)
+          : "",
     };
     setForm(initial);
 
@@ -171,6 +201,16 @@ export default function AdminDeliveriesPage() {
       setError("Choose a driver and date, and enter the customer and address.");
       return;
     }
+    const stockQuantity = Number(form.stockQuantity);
+    if (
+      form.stockId &&
+      (!Number.isSafeInteger(stockQuantity) ||
+        stockQuantity < 1 ||
+        stockQuantity > 1_000_000)
+    ) {
+      setError("Enter how many pieces to take out of stock on delivery.");
+      return;
+    }
 
     setSaving(true);
     setError("");
@@ -224,6 +264,8 @@ export default function AdminDeliveriesPage() {
           ...(form.instructions.trim()
             ? { instructions: form.instructions.trim() }
             : {}),
+          // Stock is only taken out when the driver confirms delivery.
+          ...(form.stockId ? { stockId: form.stockId, stockQuantity } : {}),
         };
 
         transaction.set(deliveryRef, {
@@ -348,7 +390,7 @@ export default function AdminDeliveriesPage() {
                 <th className="py-2 pr-4 font-medium">Customer</th>
                 <th className="py-2 pr-4 font-medium">Driver</th>
                 <th className="py-2 pr-4 font-medium">Status</th>
-                <th className="py-2 font-medium">Proof</th>
+                <th className="py-2 font-medium">Details</th>
               </tr>
             </thead>
             <tbody>
@@ -381,6 +423,20 @@ export default function AdminDeliveriesPage() {
                         onClick={() => setProofDelivery(delivery)}
                       >
                         View proof
+                      </button>
+                    ) : delivery.status === "In Progress" ? (
+                      <button
+                        type="button"
+                        className={secondaryButton}
+                        onClick={() => setTrackingId(delivery.id)}
+                      >
+                        {delivery.driverLocation && (
+                          <span
+                            aria-hidden="true"
+                            className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-green-500"
+                          />
+                        )}
+                        Track
                       </button>
                     ) : (
                       <span className="text-[var(--text-muted)]">—</span>
@@ -506,6 +562,44 @@ export default function AdminDeliveriesPage() {
                   }
                 />
               </label>
+              <label className="grid gap-1 text-sm">
+                Take out of stock on delivery
+                <select
+                  className={inputClass}
+                  value={form.stockId}
+                  onChange={(event) => updateField("stockId", event.target.value)}
+                >
+                  <option value="">Don&apos;t change stock</option>
+                  {inventory.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} · {item.quantity} in stock
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                Pieces to deduct
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  className={inputClass}
+                  value={form.stockQuantity}
+                  onChange={(event) =>
+                    updateField("stockQuantity", event.target.value)
+                  }
+                  disabled={!form.stockId}
+                  required={!!form.stockId}
+                />
+              </label>
+              <p className="text-xs text-[var(--text-muted)] sm:col-span-2">
+                Stock is only reduced when the driver marks the stop delivered
+                with photo proof. Nothing is deducted while the order is
+                scheduled or out for delivery.
+                {form.stockId &&
+                  !countableUnits.includes(schedulingOrder.unit) &&
+                  ` This order is in ${schedulingOrder.unit}, so enter the equivalent number of pieces.`}
+              </p>
             </div>
 
             {error && (
@@ -528,6 +622,57 @@ export default function AdminDeliveriesPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {trackingDelivery && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setTrackingId(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tracking-title"
+            className={`${cardClass} max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div>
+              <h2 id="tracking-title" className="text-xl font-bold">
+                Live tracking · {trackingDelivery.orderId}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                {trackingDelivery.driverName} → {trackingDelivery.customer},{" "}
+                {trackingDelivery.address}
+              </p>
+            </div>
+            {trackingDelivery.status !== "In Progress" ? (
+              <p className="text-sm text-[var(--text-muted)]">
+                This delivery is {trackingDelivery.status.toLowerCase()}, so the
+                driver&apos;s location is no longer shared.
+              </p>
+            ) : trackingDelivery.driverLocation ? (
+              <LiveLocationMap
+                location={trackingDelivery.driverLocation}
+                label={`${trackingDelivery.driverName}, order ${trackingDelivery.orderId}`}
+              />
+            ) : (
+              <p className="text-sm text-[var(--text-muted)]">
+                The driver&apos;s device hasn&apos;t shared a location yet. It
+                appears once the driver app has location permission and is
+                open.
+              </p>
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                className={secondaryButton}
+                onClick={() => setTrackingId(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -569,6 +714,23 @@ export default function AdminDeliveriesPage() {
                 <div className="col-span-2">
                   <dt className="text-[var(--text-muted)]">Driver note</dt>
                   <dd>{proofDelivery.proofNote}</dd>
+                </div>
+              )}
+              {proofDelivery.stockId && (
+                <div className="col-span-2">
+                  <dt className="text-[var(--text-muted)]">Stock deducted</dt>
+                  <dd>
+                    {proofDelivery.stockDeducted ?? 0} of{" "}
+                    {proofDelivery.stockQuantity} pieces from{" "}
+                    {proofDelivery.stockId}
+                    {(proofDelivery.stockDeducted ?? 0) <
+                      (proofDelivery.stockQuantity ?? 0) && (
+                      <span className="block text-amber-500">
+                        Stock ran short of the delivered amount. Recount this
+                        item.
+                      </span>
+                    )}
+                  </dd>
                 </div>
               )}
             </dl>
