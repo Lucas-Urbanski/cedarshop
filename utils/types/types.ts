@@ -582,6 +582,9 @@ export interface CustomerOrderRecord extends Order {
   notes: string;
   createdAt: string;
   deliveryId?: string;
+  reservedQuantity?: number;
+  quoteRejectionReason?: string;
+  paymentMode?: "demo";
   /** Catalogue product the request is for, when one was chosen. */
   sku?: string;
 }

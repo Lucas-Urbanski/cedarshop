@@ -325,7 +325,15 @@ export default function AdminDeliveriesPage() {
             {unscheduledOrders.length} to schedule
           </span>
         </div>
-        
+
+        {drivers.loading && <p role="status" className="mb-3 text-sm text-[var(--text-muted)]">Loading drivers…</p>}
+        {!drivers.loading && !drivers.error && drivers.items.length === 0 && (
+          <p role="status" className="mb-3 text-sm text-[var(--warning)]">
+            No drivers are available. Add a user with the driver role before scheduling a delivery.
+          </p>
+        )}
+        {drivers.error && <p role="alert" className="mb-3 text-sm text-[var(--danger)]">Could not load drivers. Scheduling is unavailable until they load.</p>}
+
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-[var(--text-muted)]">
@@ -344,6 +352,7 @@ export default function AdminDeliveriesPage() {
                 <tr key={order.id} className="border-t border-[var(--border)]">
                   <td className="py-3 pr-4 font-semibold">
                     {displayOrderId(order.id)}
+                    {order.paymentMode === "demo" && <div className="text-xs text-amber-700">Demo payment — no charge</div>}
                   </td>
                   <td className="py-3 pr-4">
                     {order.quantity} {order.unit} · {order.items}

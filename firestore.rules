@@ -177,7 +177,8 @@ service cloud.firestore {
           'moisturePercent',
           'isGreenStock',
           'active',
-          'lastDeliveryId'
+          'lastDeliveryId',
+          'lastQuoteRejectionOrderId'
         ])
         && (!data.keys().hasAny(['sku']) || data.sku == sku)
         && isFilledText(data.name, 120)
@@ -203,7 +204,8 @@ service cloud.firestore {
             && data.dryWeightPerUnitLbs > 0))
         && (!data.keys().hasAny(['isGreenStock']) || data.isGreenStock is bool)
         && (!data.keys().hasAny(['active']) || data.active is bool)
-        && optionalText(data, 'lastDeliveryId', 128);
+        && optionalText(data, 'lastDeliveryId', 128)
+        && optionalText(data, 'lastQuoteRejectionOrderId', 128);
     }
 
     function lossReportIsValid() {
@@ -359,6 +361,18 @@ service cloud.firestore {
     }
 
     match /inventory/{sku} {
+      function rejectedQuoteReleasesStock() {
+        let orderPath = /databases/$(database)/documents/orders/$(request.resource.data.lastQuoteRejectionOrderId);
+        let before = get(orderPath).data;
+        let after = getAfter(orderPath).data;
+        return isCustomer()
+          && before.customerUid == request.auth.uid
+          && before.status == 'Awaiting Approval'
+          && after.status == 'Quote Rejected'
+          && before.sku == sku
+          && wholeNumber(before.reservedQuantity, 1, 1000000)
+          && request.resource.data.reserved == resource.data.reserved - before.reservedQuantity;
+      }
       // A driver may take stock out only in the transaction that marks one
       // of their own stops Delivered, only for that stop's stock item, and
       // only by the amount recorded on the stop (stopping at zero).
@@ -395,6 +409,12 @@ service cloud.firestore {
             'moisturePercent'
           ])
           && stockShapeIsValid(sku))
+        || (isCustomer()
+          && changesOnly(['reserved', 'lastQuoteRejectionOrderId'])
+          && isFilledText(request.resource.data.lastQuoteRejectionOrderId, 128)
+          // Preserve legacy stock fields; validate only what the customer changes.
+          && wholeNumber(request.resource.data.reserved, 0, 1000000)
+          && rejectedQuoteReleasesStock())
         || (isDriver()
           && changesOnly(['quantity', 'lastDeliveryId'])
           && isFilledText(request.resource.data.lastDeliveryId, 128)
@@ -551,6 +571,14 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
+      function rejectionReleasesStock() {
+        let amount = resource.data.get('reservedQuantity', 0);
+        let stockPath = /databases/$(database)/documents/inventory/$(resource.data.get('sku', 'NO_SKU'));
+        return amount == 0 || (wholeNumber(amount, 1, 1000000)
+          && exists(stockPath)
+          && getAfter(stockPath).data.reserved == get(stockPath).data.reserved - amount
+          && getAfter(stockPath).data.lastQuoteRejectionOrderId == orderId);
+      }
       // The delivery an administrator linked to this order, if any.
       function linkedDeliveryPath() {
         return /databases/$(database)/documents/deliveries/$(resource.data.deliveryId);
@@ -583,10 +611,13 @@ service cloud.firestore {
         && orderDraftIsValid()
         && (!request.resource.data.keys().hasAny(['requestType'])
           || request.resource.data.requestType in ['Order', 'Quote']);
-      allow update: if isAdmin()
-        || (isSalesStaff()
+      allow update: if (isAdmin()
+          && (request.resource.data.status == resource.data.status
+            || (!(resource.data.status in ['Pending', 'Awaiting Approval', 'Awaiting Demo Payment', 'Quote Rejected'])
+              && !(request.resource.data.status in ['Awaiting Approval', 'Awaiting Demo Payment', 'Quote Rejected']))))
+        || ((isSalesStaff() || isAdmin())
           && resource.data.status == 'Pending'
-          && request.resource.data.status == 'In Progress'
+          && request.resource.data.status == 'Awaiting Approval'
           && changesOnly([
             'subtotal',
             'tax',
@@ -595,7 +626,8 @@ service cloud.firestore {
             'status',
             'pricedAt',
             'pricedBy',
-            'discount'
+            'discount',
+            'reservedQuantity'
           ])
           && isMoney(request.resource.data.subtotal)
           && isMoney(request.resource.data.tax)
@@ -605,12 +637,33 @@ service cloud.firestore {
           && isMoney(request.resource.data.discount)
           && request.resource.data.discount
             <= request.resource.data.subtotal
+          && wholeNumber(request.resource.data.reservedQuantity, 0, 1000000)
+          && request.resource.data.reservedQuantity in [0, resource.data.quantity]
           && request.resource.data.total
             == request.resource.data.subtotal
               - request.resource.data.discount
               + request.resource.data.tax
           && isFilledText(request.resource.data.pricedAt, 40)
           && request.resource.data.pricedBy == request.auth.uid)
+        || (customerOwns()
+          && resource.data.status == 'Awaiting Approval'
+          && request.resource.data.status == 'Awaiting Demo Payment'
+          && changesOnly(['status', 'quoteRespondedAt'])
+          && isFilledText(request.resource.data.quoteRespondedAt, 40))
+        || (customerOwns()
+          && resource.data.status == 'Awaiting Approval'
+          && request.resource.data.status == 'Quote Rejected'
+          && changesOnly(['status', 'quoteRespondedAt', 'quoteRejectionReason'])
+          && isFilledText(request.resource.data.quoteRespondedAt, 40)
+          && isFilledText(request.resource.data.quoteRejectionReason, 600)
+          && request.resource.data.quoteRejectionReason.matches('.*[^ ].*')
+          && rejectionReleasesStock())
+        || (customerOwns()
+          && resource.data.status == 'Awaiting Demo Payment'
+          && request.resource.data.status == 'In Progress'
+          && changesOnly(['status', 'paymentMode', 'demoPaymentAt'])
+          && request.resource.data.paymentMode == 'demo'
+          && isFilledText(request.resource.data.demoPaymentAt, 40))
         || (isFloorStaff()
           && resource.data.status == 'In Progress'
           && request.resource.data.status == 'Ready'
