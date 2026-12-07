@@ -658,33 +658,39 @@ export default function DriverDashboardPage() {
         ? await transaction.get(orderReference)
         : null;
 
-      const delivery = snapshot.data();
-      const sku = typeof delivery.sku === "string" ? delivery.sku : "";
-      const pieces =
-        orderStatus === "Delivered" && Array.isArray(delivery.items)
-          ? delivery.items.reduce(
-              (total: number, item: { quantity?: number; unit?: string }) =>
-                (item.unit ?? "pieces") === "pieces"
-                  ? total + (Number(item.quantity) || 0)
-                  : total,
-              0,
-            )
-          : 0;
-      // Read the stock before any write; Firestore transactions require it.
-      const stockReference = sku ? doc(db, "inventory", sku) : null;
+      // A stop that carries stock draws it down once, in this transaction, and
+      // records stockDeducted so the same load is never taken twice.
+      const stockId = snapshot.data().stockId;
+      const stockQuantity = snapshot.data().stockQuantity;
+      const stockReference =
+        orderStatus === "Delivered" &&
+        typeof stockId === "string" &&
+        stockId &&
+        typeof stockQuantity === "number" &&
+        stockQuantity > 0
+          ? doc(db, "inventory", stockId)
+          : null;
       const stockSnapshot = stockReference
         ? await transaction.get(stockReference)
         : null;
 
-      transaction.update(reference, deliveryChanges);
+      let changes: Record<string, string | number> = deliveryChanges;
+      if (stockReference) {
+        const onHand = stockSnapshot?.exists()
+          ? Number(stockSnapshot.data().quantity) || 0
+          : 0;
+        const deducted = Math.min(stockQuantity as number, Math.max(0, onHand));
+        changes = { ...deliveryChanges, stockDeducted: deducted };
 
-      if (stockReference && stockSnapshot?.exists() && pieces > 0) {
-        const stock = stockSnapshot.data();
-        transaction.update(stockReference, {
-          quantity: Math.max(0, Number(stock.quantity ?? 0) - pieces),
-          reserved: Math.max(0, Number(stock.reserved ?? 0) - pieces),
-        });
+        if (stockSnapshot?.exists()) {
+          transaction.update(stockReference, {
+            quantity: onHand - deducted,
+            lastDeliveryId: deliveryId,
+          });
+        }
       }
+
+      transaction.update(reference, changes);
 
       if (
         orderReference &&

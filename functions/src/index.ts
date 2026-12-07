@@ -45,8 +45,10 @@ export const updateDeliveryRoute = onCall(
     }
 
     const userSnapshot = await db.collection("users").doc(request.auth.uid).get();
-    const role = userSnapshot.data()?.role;
-    if (role !== "driver" && role !== "Driver") {
+    // Administrators run the whole workflow, including the driver route, so
+    // they may refresh a route just as the assigned driver can.
+    const role = String(userSnapshot.data()?.role ?? "").toLowerCase();
+    if (role !== "driver" && role !== "administrator") {
       throw new HttpsError("permission-denied", "Driver access is required.");
     }
 
