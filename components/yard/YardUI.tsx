@@ -7,20 +7,28 @@ import type {
   YardBadgeProps,
   YardDialogProps,
   YardHeadingProps,
-} from "@/types/types";
+} from "@/utils/types/types";
 
 export function YardHeading({
-  eyebrow,
   title,
+  eyebrow,
   description,
   children,
 }: YardHeadingProps) {
   return (
     <div className="yard-heading">
       <div>
-        <p className="yard-eyebrow">{eyebrow}</p>
+        {eyebrow && (
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+            {eyebrow}
+          </p>
+        )}
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && (
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {description}
+          </p>
+        )}
       </div>
 
       <div className="yard-heading-actions">{children}</div>

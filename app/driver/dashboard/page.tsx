@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CheckCircle2, Package, Route, Search, Truck } from "lucide-react";
 import DeliveryStopCard from "@/components/driver/DeliveryStopCard";
 import DeliveryProofDialog from "@/components/driver/DeliveryProofDialog";
@@ -18,13 +18,13 @@ import {
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import useAuthDisplayName from "@/hooks/useAuthDisplayName";
 import useDriverLocationSharing from "@/hooks/useDriverLocationSharing";
-import type { DeliveryRecord } from "@/types/business";
+import type { DeliveryRecord } from "@/utils/types/types";
 import type {
   DeliveryProofInput,
   DriverDelivery,
   DriverStatusFilter,
   DriverStopStatus,
-} from "@/types/types";
+} from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 
 function describeUpdateError(error: unknown, fallback: string) {
@@ -41,6 +41,20 @@ const statusOptions: DriverStatusFilter[] = [
   "Delivered",
 ];
 
+function getLocalDateParts() {
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 10);
+  const todayLabel = now.toLocaleDateString("en-CA", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+  return { today, todayLabel: todayLabel.toUpperCase() };
+}
+
 export default function DriverDashboardPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] =
@@ -52,25 +66,10 @@ export default function DriverDashboardPage() {
   const [viewingProof, setViewingProof] = useState<DriverDelivery | null>(
     null,
   );
-  const [today, setToday] = useState("");
-  const [todayLabel, setTodayLabel] = useState("");
+  const [dateParts] = useState(getLocalDateParts);
+  const { today, todayLabel } = dateParts;
   const driverName = useAuthDisplayName("Driver");
   const userId = auth.currentUser?.uid ?? "";
-
-  useEffect(() => {
-    const now = new Date();
-    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
-      .toISOString()
-      .slice(0, 10);
-    const dateLabel = now.toLocaleDateString("en-CA", {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-    });
-    setToday(localDate);
-    setTodayLabel(dateLabel.toUpperCase());
-  }, []);
 
   const assignedFilters = useMemo(
     () => [
@@ -359,7 +358,7 @@ export default function DriverDashboardPage() {
         <div className="driver-route-heading">
           <div>
             <p className="driver-eyebrow">YOUR DELIVERY PLAN</p>
-            <h2 id="route-title">Today's route</h2>
+            <h2 id="route-title">Today&apos;s route</h2>
             <p>Check each load and destination before heading out.</p>
           </div>
           <span className="driver-route-count">

@@ -1,28 +1,77 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import type { SalesProduct, SalesQuoteItem } from "@/types/types";
+import type {
+  InventoryRecord,
+  ProductRecord,
+  SalesProduct,
+  SalesQuoteItem,
+  SalesQuoteRecord,
+} from "@/utils/types/types";
 import { collection, doc, runTransaction } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { InventoryRecord, ProductRecord, SalesQuoteRecord } from "@/types/business";
+import { cardClass, inputClass, primaryButton } from "@/styles/tailwind";
 import { auth, db } from "@/utils/firebase";
+import SearchField from "@/components/SearchField";
 import { buildQuoteEmailLink } from "@/utils/quoteEmail";
+
+const GST_RATE = 0.05;
+const GST_LABEL = "GST";
+
+const roundMoney = (amount: number) =>
+  Math.round((amount + Number.EPSILON) * 100) / 100;
+
+const taxPercentLabel = (rate = GST_RATE) =>
+  `${Number((rate * 100).toFixed(2))}%`;
+
+// GST is charged on the discounted amount of each line, rounded per line, so
+// the line items always add up to the tax and total printed underneath them.
+function calculateQuoteTotals(
+  lines: readonly { unitPrice: number; quantity: number }[],
+  discountPercent = 0,
+  taxRate = GST_RATE,
+) {
+  const safeRate = Number.isFinite(taxRate) ? Math.max(0, taxRate) : GST_RATE;
+  const safeDiscount = Math.min(
+    100,
+    Math.max(0, Number.isFinite(discountPercent) ? discountPercent : 0),
+  );
+
+  const lineTotals = lines.map(({ unitPrice, quantity }) => {
+    const gross = roundMoney(
+      (Number.isFinite(unitPrice) ? unitPrice : 0) *
+        (Number.isFinite(quantity) ? quantity : 0),
+    );
+    const net = roundMoney(gross - gross * (safeDiscount / 100));
+
+    return { gross, net, tax: roundMoney(net * safeRate) };
+  });
+
+  const subtotal = roundMoney(
+    lineTotals.reduce((sum, line) => sum + line.gross, 0),
+  );
+  const taxable = roundMoney(
+    lineTotals.reduce((sum, line) => sum + line.net, 0),
+  );
+  const tax = roundMoney(lineTotals.reduce((sum, line) => sum + line.tax, 0));
+
+  return {
+    subtotal,
+    discountAmount: roundMoney(subtotal - taxable),
+    taxable,
+    tax,
+    total: roundMoney(taxable + tax),
+    taxRate: safeRate,
+    lines: lineTotals,
+  };
+}
 
 const money = (amount: number) =>
   amount.toLocaleString("en-CA", {
     style: "currency",
     currency: "CAD",
   });
-
-const cardClass =
-  "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm";
-
-const inputClass =
-  "w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-3 py-2.5 text-[var(--text-primary)] outline-none focus:border-[var(--accent)]";
-
-const primaryButton =
-  "rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110";
 
 export default function SalesDashboard() {
   const {
@@ -75,14 +124,20 @@ export default function SalesDashboard() {
     0,
   );
 
-  const subtotal = quoteItems.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0,
-  );
-
   const safeDiscount = Math.min(100, Math.max(0, discount || 0));
-  const discountAmount = subtotal * (safeDiscount / 100);
-  const total = subtotal - discountAmount;
+  // GST is calculated per line on the discounted amount, so the line items
+  // shown to the customer add up to the tax and total.
+  const totals = useMemo(
+    () =>
+      calculateQuoteTotals(
+        quoteItems.map((item) => ({
+          unitPrice: item.product.price,
+          quantity: item.quantity,
+        })),
+        safeDiscount,
+      ),
+    [quoteItems, safeDiscount],
+  );
 
   function addToQuote(product: SalesProduct) {
     setQuoteItems((current) => {
@@ -132,7 +187,6 @@ export default function SalesDashboard() {
   async function saveQuote() {
     const user = auth.currentUser;
     if (!user || quoteItems.length === 0 || !customerName.trim()) return;
-
     const email = customerEmail.trim();
     if (email && (!emailInput.current?.validity.valid || email.length > 200)) {
       setEmailError("Enter a valid email address, or leave this field blank.");
@@ -149,15 +203,21 @@ export default function SalesDashboard() {
       ...(email ? { customerEmail: email } : {}),
       createdBy: user.uid,
       createdAt: new Date().toISOString(),
-      items: quoteItems.map(({ product, quantity }) => ({
+      items: quoteItems.map(({ product, quantity }, index) => ({
         sku: product.sku,
         name: product.name,
         unitPrice: product.price,
         quantity,
+        lineTotal: totals.lines[index]?.net ?? 0,
+        tax: totals.lines[index]?.tax ?? 0,
       })),
-      subtotal,
+      subtotal: totals.subtotal,
       discountPercent: safeDiscount,
-      total,
+      discountAmount: totals.discountAmount,
+      taxableSubtotal: totals.taxable,
+      taxRate: totals.taxRate,
+      tax: totals.tax,
+      total: totals.total,
     };
     const saved: SalesQuoteRecord = { id: quoteRef.id, ...quoteData };
     try {
@@ -213,14 +273,13 @@ export default function SalesDashboard() {
   return (
       <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
         <div>
-          <p className="eyebrow">The Cedar Shop</p>
           <h1 className="text-3xl font-bold tracking-tight">
             Sales Staff Dashboard
           </h1>
         </div>
 
         {(productsError || inventoryError) && (
-          <p role="alert" className="text-sm text-red-500">
+          <p role="alert" className="text-sm text-[var(--danger)]">
             {productsError || inventoryError}
           </p>
         )}
@@ -229,8 +288,8 @@ export default function SalesDashboard() {
             role={quoteMessage === "Quote saved." ? "status" : "alert"}
             className={`text-sm ${
               quoteMessage === "Quote saved."
-                ? "text-green-600"
-                : "text-red-500"
+                ? "text-[var(--success)]"
+                : "text-[var(--danger)]"
             }`}
           >
             {quoteMessage}
@@ -270,7 +329,19 @@ export default function SalesDashboard() {
               ))}
             </ul>
             <p>Subtotal: {money(savedQuote.subtotal)}</p>
-            <p>Discount: {savedQuote.discountPercent}%</p>
+            <p>
+              Discount ({savedQuote.discountPercent}%): -
+              {money(savedQuote.discountAmount ?? 0)}
+            </p>
+            {savedQuote.taxableSubtotal !== undefined && (
+              <p>Taxable amount: {money(savedQuote.taxableSubtotal)}</p>
+            )}
+            {savedQuote.tax !== undefined && (
+              <p>
+                GST ({taxPercentLabel(savedQuote.taxRate)}):{" "}
+                {money(savedQuote.tax)}
+              </p>
+            )}
             <p className="font-semibold">Total: {money(savedQuote.total)}</p>
             {savedQuote.customerEmail && (
               <div className="mt-4">
@@ -292,13 +363,12 @@ export default function SalesDashboard() {
           >
             Search Inventory
           </label>
-          <input
+          <SearchField
             id="inventory-search"
-            type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={setSearch}
             placeholder="Search by product name or SKU..."
-            className={inputClass}
+            ariaLabel="Search Inventory"
           />
 
           <div className="mt-5 overflow-x-auto">
@@ -360,9 +430,6 @@ export default function SalesDashboard() {
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold">Customer Quote Builder</h2>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                Add products, adjust quantities, and calculate a quote.
-              </p>
             </div>
 
             <button
@@ -396,9 +463,11 @@ export default function SalesDashboard() {
               className={inputClass}
             />
           </div>
-
           <div className="mb-5 max-w-md">
-            <label htmlFor="customer-email" className="mb-2 block text-sm font-semibold">
+            <label
+              htmlFor="customer-email"
+              className="mb-2 block text-sm font-semibold"
+            >
               Customer Email <span className="font-normal text-[var(--text-muted)]">(optional)</span>
             </label>
             <input
@@ -408,13 +477,24 @@ export default function SalesDashboard() {
               autoComplete="email"
               maxLength={200}
               value={customerEmail}
-              onChange={(event) => { setCustomerEmail(event.target.value); setEmailError(""); }}
+              onChange={(event) => {
+                setCustomerEmail(event.target.value);
+                setEmailError("");
+              }}
               placeholder="customer@example.com"
               aria-invalid={!!emailError}
               aria-describedby={emailError ? "customer-email-error" : undefined}
               className={inputClass}
             />
-            {emailError && <p id="customer-email-error" role="alert" className="mt-2 text-sm text-red-500">{emailError}</p>}
+            {emailError && (
+              <p
+                id="customer-email-error"
+                role="alert"
+                className="mt-2 text-sm text-red-500"
+              >
+                {emailError}
+              </p>
+            )}
           </div>
 
           {quoteItems.length === 0 ? (
@@ -430,12 +510,15 @@ export default function SalesDashboard() {
                     <th className="p-3">Unit Price</th>
                     <th className="p-3">Quantity</th>
                     <th className="p-3">Line Total</th>
+                    <th className="p-3">
+                      {GST_LABEL} {taxPercentLabel()}
+                    </th>
                     <th className="p-3">Action</th>
                   </tr>
                 </thead>
 
                 <tbody>
-                  {quoteItems.map((item) => (
+                  {quoteItems.map((item, index) => (
                     <tr
                       key={item.product.id}
                       className="border-t border-[var(--border)]"
@@ -465,7 +548,10 @@ export default function SalesDashboard() {
                         />
                       </td>
                       <td className="p-3 font-semibold">
-                        {money(item.product.price * item.quantity)}
+                        {money(totals.lines[index]?.net ?? 0)}
+                      </td>
+                      <td className="p-3 text-[var(--text-secondary)]">
+                        {money(totals.lines[index]?.tax ?? 0)}
                       </td>
                       <td className="p-3">
                         <button
@@ -498,11 +584,11 @@ export default function SalesDashboard() {
                 max={100}
                 step={1}
                 value={discount}
-                onChange={(event) =>
+                onChange={(event) => {
                   setDiscount(
                     Math.min(100, Math.max(0, Number(event.target.value) || 0)),
-                  )
-                }
+                  );
+                }}
                 className={inputClass}
               />
             </div>
@@ -510,22 +596,34 @@ export default function SalesDashboard() {
             <div className="w-full max-w-sm space-y-3 text-sm">
               <div className="flex justify-between gap-4">
                 <span className="text-[var(--text-secondary)]">Subtotal</span>
-                <span>{money(subtotal)}</span>
+                <span>{money(totals.subtotal)}</span>
               </div>
               <div className="flex justify-between gap-4">
                 <span className="text-[var(--text-secondary)]">
                   Discount ({safeDiscount}%)
                 </span>
-                <span>-{money(discountAmount)}</span>
+                <span>-{money(totals.discountAmount)}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--text-secondary)]">
+                  Taxable amount
+                </span>
+                <span>{money(totals.taxable)}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-[var(--text-secondary)]">
+                  {GST_LABEL} ({taxPercentLabel(totals.taxRate)})
+                </span>
+                <span>{money(totals.tax)}</span>
               </div>
               <div className="flex justify-between gap-4 border-t border-[var(--border)] pt-3 text-lg font-bold">
                 <span>Quote Total</span>
-                <span className="text-[var(--accent)]">{money(total)}</span>
+                <span className="text-[var(--accent)]">{money(totals.total)}</span>
               </div>
             </div>
           </div>
 
-          <div className="mt-5 flex justify-end">
+          <div className="mt-5 flex flex-wrap justify-end gap-3">
             <button
               type="button"
               onClick={saveQuote}

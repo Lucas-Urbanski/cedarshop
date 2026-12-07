@@ -7,10 +7,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // =========================================================================
-    // 1. AUTHENTICATION & ROLE HELPERS
-    // =========================================================================
 
+    // 1. AUTHENTICATION & ROLE HELPERS
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -29,7 +27,7 @@ service cloud.firestore {
       return signedIn() && exists(profilePath());
     }
 
-    // Roles are stored lowercase by the app; capitalised values are kept for
+    // Roles are stored lowercase by the app; capitalized values are kept for
     // backwards compatibility with earlier accounts.
     function hasRole(role, legacyRole) {
       return profileExists()
@@ -66,10 +64,8 @@ service cloud.firestore {
       return isAdmin() || isFloorStaff();
     }
 
-    // =========================================================================
-    // 2. SHARED FIELD & VALIDATION HELPERS
-    // =========================================================================
 
+    // 2. SHARED FIELD & VALIDATION HELPERS
     function changesOnly(fields) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
     }
@@ -170,6 +166,7 @@ service cloud.firestore {
           'bay',
           'quantity',
           'minimum',
+          'reserved',
           'species',
           'grade',
           'unit',
@@ -188,6 +185,9 @@ service cloud.firestore {
         && optionalText(data, 'bay', 24)
         && data.location in ['Outdoor yard', 'Warehouse', 'Kiln']
         && wholeNumber(data.quantity, 0, 1000000)
+        && (!data.keys().hasAny(['reserved'])
+          || (wholeNumber(data.reserved, 0, 1000000)
+            && data.reserved <= data.quantity))
         && (!data.keys().hasAny(['minimum'])
           || wholeNumber(data.minimum, 0, 1000000))
         && optionalText(data, 'species', 80)
@@ -245,10 +245,7 @@ service cloud.firestore {
             && data.reviewedAt is timestamp));
     }
 
-    // =========================================================================
     // 3. USERS (AUTH, AUTHORIZATION & PAYMENT CREDENTIALS)
-    // =========================================================================
-
     match /users/{userId} {
       function paymentCredentialsValid() {
         let data = request.resource.data;
@@ -277,7 +274,7 @@ service cloud.firestore {
       allow get: if isAuthenticated()
         && (request.auth.uid == userId || isAdmin());
 
-      allow list: if isAdmin() || isSalesStaff();
+      allow list: if isAdmin() || isSalesStaff() || isFloorStaff();
 
       allow create: if isAuthenticated()
         && request.auth.uid == userId
@@ -344,10 +341,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // =========================================================================
     // 4. PRODUCTS & INVENTORY (CATALOG & GENERATED SKUS)
-    // =========================================================================
-
     match /products/{sku} {
       allow get, list: if true;
 
@@ -394,6 +388,7 @@ service cloud.firestore {
         || ((isFloorStaff() || isSalesStaff())
           && changesOnly([
             'quantity',
+            'reserved',
             'location',
             'name',
             'dryWeightPerUnitLbs',
@@ -499,10 +494,8 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // =========================================================================
-    // 5. VENDORS (WOOD SUPPLIERS)
-    // =========================================================================
 
+    // 5. VENDORS (WOOD SUPPLIERS)
     match /vendors/{vendorId} {
       function vendorIsValid() {
         let data = request.resource.data;
@@ -541,9 +534,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // =========================================================================
+
     // 6. ORDERS & DELIVERIES (PENDING QUEUES)
-    // =========================================================================
+    // A new order is always an unpriced request; only pricing sets a total.
+    function orderDraftIsValid() {
+      let data = request.resource.data;
+      return data.quantity is int
+        && data.quantity > 0
+        && data.quantity <= 1000000
+        && data.items is string
+        && data.items.size() > 0
+        && data.items.size() <= 1000
+        && data.deliveryAddress is string
+        && data.deliveryAddress.size() > 0
+        && data.deliveryAddress.size() <= 300;
+    }
 
     match /orders/{orderId} {
       // The delivery an administrator linked to this order, if any.
@@ -551,8 +556,7 @@ service cloud.firestore {
         return /databases/$(database)/documents/deliveries/$(resource.data.deliveryId);
       }
 
-      // True when the signed-in driver is assigned to this order's delivery.
-      // Drivers read the order inside the transaction that updates its status.
+      // Drivers can read only orders linked to a delivery assigned to them.
       function isAssignedDriver() {
         return isDriver()
           && resource.data.get('deliveryId', '') is string
@@ -561,21 +565,24 @@ service cloud.firestore {
           && get(linkedDeliveryPath()).data.orderDocId == orderId;
       }
 
+      // The yard needs the orders it has to build, and nothing else.
       allow get, list: if isAdmin()
         || isSalesStaff()
+        || (isFloorStaff()
+          && resource.data.status in ['In Progress', 'Ready'])
         || customerOwns();
       allow get: if isAssignedDriver();
-      allow create: if isCustomer()
-        && request.resource.data.customerUid == request.auth.uid
+      // Customers create their own requests; sales staff and administrators
+      // also create them for phone, jobsite and bulk orders.
+      allow create: if ((isCustomer()
+          && request.resource.data.customerUid == request.auth.uid)
+        || isSalesStaff()
+        || isAdmin())
         && request.resource.data.status == 'Pending'
         && request.resource.data.total == 0
-        && request.resource.data.quantity is int
-        && request.resource.data.quantity > 0
-        && request.resource.data.quantity <= 1000000
-        && request.resource.data.items is string
+        && orderDraftIsValid()
         && (!request.resource.data.keys().hasAny(['requestType'])
-          || request.resource.data.requestType in ['Order', 'Quote'])
-        && request.resource.data.deliveryAddress is string;
+          || request.resource.data.requestType in ['Order', 'Quote']);
       allow update: if isAdmin()
         || (isSalesStaff()
           && resource.data.status == 'Pending'
@@ -587,16 +594,29 @@ service cloud.firestore {
             'total',
             'status',
             'pricedAt',
-            'pricedBy'
+            'pricedBy',
+            'discount'
           ])
           && isMoney(request.resource.data.subtotal)
           && isMoney(request.resource.data.tax)
           && isMoney(request.resource.data.total)
           && request.resource.data.taxRate == 0.05
+          && request.resource.data.keys().hasAny(['discount'])
+          && isMoney(request.resource.data.discount)
+          && request.resource.data.discount
+            <= request.resource.data.subtotal
           && request.resource.data.total
-            == request.resource.data.subtotal + request.resource.data.tax
+            == request.resource.data.subtotal
+              - request.resource.data.discount
+              + request.resource.data.tax
           && isFilledText(request.resource.data.pricedAt, 40)
           && request.resource.data.pricedBy == request.auth.uid)
+        || (isFloorStaff()
+          && resource.data.status == 'In Progress'
+          && request.resource.data.status == 'Ready'
+          && changesOnly(['status', 'readyAt', 'readyBy'])
+          && isFilledText(request.resource.data.readyAt, 40)
+          && request.resource.data.readyBy == request.auth.uid)
         || (customerOwns()
           && resource.data.status == 'Pending'
           && !resource.data.keys().hasAny(['deliveryId'])
@@ -637,15 +657,39 @@ service cloud.firestore {
       // Live GPS position shared by the driver's device while In Progress.
       function validLocation(location) {
         return location is map
-          && location.keys().hasAll(['lat', 'lng', 'accuracy', 'at'])
-          && location.keys().hasOnly(['lat', 'lng', 'accuracy', 'at'])
-          && location.lat is number
-          && location.lat >= -90 && location.lat <= 90
-          && location.lng is number
-          && location.lng >= -180 && location.lng <= 180
-          && location.accuracy is number
-          && location.accuracy >= 0
-          && isFilledText(location.at, 40);
+          && (
+            (location.keys().hasAll(['lat', 'lng', 'accuracy', 'at'])
+              && location.keys().hasOnly(['lat', 'lng', 'accuracy', 'at'])
+              && location.lat is number
+              && location.lat >= -90 && location.lat <= 90
+              && location.lng is number
+              && location.lng >= -180 && location.lng <= 180
+              && location.accuracy is number
+              && location.accuracy >= 0
+              && isFilledText(location.at, 40))
+            || (location.keys().hasAll([
+                'lat',
+                'lng',
+                'heading',
+                'speed',
+                'updatedAt'
+              ])
+              && location.keys().hasOnly([
+                'lat',
+                'lng',
+                'heading',
+                'speed',
+                'updatedAt'
+              ])
+              && location.lat is number
+              && location.lat >= -90 && location.lat <= 90
+              && location.lng is number
+              && location.lng >= -180 && location.lng <= 180
+              && location.heading is number
+              && location.heading >= 0 && location.heading <= 360
+              && location.speed is number
+              && location.speed >= 0
+              && location.updatedAt == request.time));
       }
 
       // A location may only be stored while the stop is In Progress, so it
@@ -803,7 +847,12 @@ service cloud.firestore {
           'rows',
           'recordCount',
           'createdAt',
-          'createdBy'
+          'createdBy',
+          'periodType',
+          'period',
+          'reason',
+          'adjustedBy',
+          'adjustedByName'
         ])
         && request.resource.data.category
           in ['inventory', 'orders', 'deliveries', 'quotes', 'losses', 'vendors']
@@ -814,15 +863,29 @@ service cloud.firestore {
         && wholeNumber(request.resource.data.recordCount, 0, 10000)
         && request.resource.data.recordCount == request.resource.data.rows.size()
         && isFilledText(request.resource.data.createdAt, 40)
-        && request.resource.data.createdBy == request.auth.uid;
+        && request.resource.data.createdBy == request.auth.uid
+        // Reports are kept for seven years, so each one records the period it
+        // covers, why it was saved and who saved it.
+        && request.resource.data.keys().hasAll([
+          'periodType',
+          'period',
+          'reason',
+          'adjustedBy',
+          'adjustedByName'
+        ])
+        && request.resource.data.periodType in ['monthly', 'yearly']
+        && (request.resource.data.periodType == 'yearly'
+          ? request.resource.data.period.matches('^[0-9]{4}$')
+          : request.resource.data.period.matches('^[0-9]{4}-[0-9]{2}$'))
+        && isFilledText(request.resource.data.reason, 500)
+        && request.resource.data.adjustedBy == request.auth.uid
+        && isFilledText(request.resource.data.adjustedByName, 120);
       allow update: if false;
       allow delete: if isAdmin();
     }
 
-    // =========================================================================
-    // 8. DEFAULT DENY
-    // =========================================================================
 
+    // 8. DEFAULT DENY
     match /{document=**} {
       allow read, write: if false;
     }

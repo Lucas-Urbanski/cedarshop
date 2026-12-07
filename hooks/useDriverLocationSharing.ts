@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { doc, writeBatch } from "firebase/firestore";
 
-import type { DriverLocation, LocationSharingStatus } from "@/types/types";
+import type {
+  DriverLocation,
+  LocationSharingStatus,
+} from "@/utils/types/types";
 import { distanceInMetres } from "@/utils/driverLocation";
 import { db } from "@/utils/firebase";
 
@@ -21,8 +24,10 @@ const minDistanceM = 25;
  */
 export default function useDriverLocationSharing(stopIds: readonly string[]) {
   const [paused, setPaused] = useState(false);
-  const [watchStatus, setWatchStatus] =
-    useState<LocationSharingStatus>("locating");
+  const [watchState, setWatchState] = useState<{
+    stopKey: string;
+    status: LocationSharingStatus;
+  }>({ stopKey: "", status: "locating" });
   const [lastSent, setLastSent] = useState<DriverLocation | null>(null);
   const lastWrite = useRef<{ lat: number; lng: number; time: number } | null>(
     null,
@@ -32,14 +37,10 @@ export default function useDriverLocationSharing(stopIds: readonly string[]) {
 
   useEffect(() => {
     if (!stopKey || paused) return;
-    if (!("geolocation" in navigator)) {
-      setWatchStatus("unavailable");
-      return;
-    }
+    if (!("geolocation" in navigator)) return;
 
     const ids = stopKey.split("|");
     lastWrite.current = null;
-    setWatchStatus("locating");
 
     const watchId = navigator.geolocation.watchPosition(
       (position) => {
@@ -78,12 +79,12 @@ export default function useDriverLocationSharing(stopIds: readonly string[]) {
           .commit()
           .then(() => {
             setLastSent(location);
-            setWatchStatus("sharing");
+            setWatchState({ stopKey, status: "sharing" });
           })
           .catch((error: unknown) => {
             console.error("Could not share driver location.", error);
             lastWrite.current = previous;
-            setWatchStatus("error");
+            setWatchState({ stopKey, status: "error" });
           })
           .finally(() => {
             writing.current = false;
@@ -91,9 +92,9 @@ export default function useDriverLocationSharing(stopIds: readonly string[]) {
       },
       (error) => {
         if (error.code === error.PERMISSION_DENIED) {
-          setWatchStatus("denied");
+          setWatchState({ stopKey, status: "denied" });
         } else if (error.code === error.POSITION_UNAVAILABLE) {
-          setWatchStatus("unavailable");
+          setWatchState({ stopKey, status: "unavailable" });
         }
         // Timeouts are transient: keep watching.
       },
@@ -103,11 +104,17 @@ export default function useDriverLocationSharing(stopIds: readonly string[]) {
     return () => navigator.geolocation.clearWatch(watchId);
   }, [stopKey, paused]);
 
+  const locationUnavailable =
+    typeof navigator !== "undefined" && !("geolocation" in navigator);
+  const currentWatchStatus =
+    watchState.stopKey === stopKey ? watchState.status : "locating";
   const status: LocationSharingStatus = !stopKey
     ? "idle"
-    : paused
-      ? "paused"
-      : watchStatus;
+    : locationUnavailable
+      ? "unavailable"
+      : paused
+        ? "paused"
+        : currentWatchStatus;
 
   return {
     status,

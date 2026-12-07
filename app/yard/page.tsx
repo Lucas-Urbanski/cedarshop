@@ -1,228 +1,675 @@
 "use client";
 
-import Link from "next/link";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   ArrowRight,
+  CalendarDays,
+  CheckCircle2,
   Package,
-  ClipboardList,
-  TriangleAlert,
   MapPin,
-  Smartphone,
-  Trees,
-  ArrowUpRight,
+  Plus,
+  SlidersHorizontal,
+  UserRound,
 } from "lucide-react";
+import SearchField from "@/components/SearchField";
 
+import AddInventoryDialog from "@/components/inventory/AddInventoryDialog";
 import { useYard } from "@/components/yard/YardProvider";
 import {
   YardHeading,
   YardBadge,
-  shortDate,
+  YardDialog,
+  EmptyState,
 } from "@/components/yard/YardUI";
+import useFirestoreCollection from "@/hooks/useFirestoreCollection";
+import { doc, runTransaction, where } from "firebase/firestore";
+import { auth, db } from "@/utils/firebase";
 
-export default function YardOverview() {
-  const { data } = useYard();
+import type {
+  CustomerOrderRecord,
+  ProductRecord,
+  YardCustomerProfile,
+  YardLocation,
+  YardStock,
+} from "@/utils/types/types";
+import { estimateWoodWeightLbs } from "@/utils/woodWeight";
 
-  const lowStock = data.inventory.filter(
-    (item) => item.quantity < item.minimum,
+const locations: readonly YardLocation[] = [
+  "Outdoor yard",
+  "Warehouse",
+  "Kiln",
+];
+
+function displayWorkOrderItems(items: string) {
+  return items.replace(/\s+—\s+/g, " - ");
+}
+
+function displayOrderId(id: string) {
+  return `CS-${id.slice(0, 8).toUpperCase()}`;
+}
+
+function estimatedWeightLabel(item: YardStock) {
+  const weight = estimateWoodWeightLbs(
+    item.quantity,
+    item.dryWeightPerUnitLbs,
+    item.moisturePercent,
   );
 
-  const activeOrders = data.orders.filter(
-    (order) => order.status !== "Completed",
-  );
+  return weight === null
+    ? "Weight profile not set"
+    : `Est. ${weight.toLocaleString()} lb`;
+}
 
-  const metrics = [
-    {
-      label: "Pieces on hand",
-      value: data.inventory.reduce((sum, item) => sum + item.quantity, 0),
-      note: `${data.inventory.length} stock lines across 3 areas`,
-      icon: Package,
-    },
-    {
-      label: "Open work orders",
-      value: activeOrders.length,
-      note: `${
-        activeOrders.filter((order) => order.status === "In progress").length
-      } currently in progress`,
-      icon: ClipboardList,
-    },
-    {
-      label: "Low-stock items",
-      value: lowStock.length,
-      note: "Below minimum stock level",
-      icon: TriangleAlert,
-    },
-    {
-      label: "Loss reports",
-      value: data.losses.length,
-      note: "Awaiting review",
-      icon: MapPin,
-    },
-  ];
+export default function InventoryPage() {
+  const { data, update } = useYard();
+  const piecesByArea = useMemo(() => {
+    const totals = new Map<string, number>();
+
+    for (const item of data.inventory) {
+      totals.set(
+        item.location,
+        (totals.get(item.location) ?? 0) + item.quantity,
+      );
+    }
+
+    return totals;
+  }, [data.inventory]);
+  const { items: products, error: productsError } =
+    useFirestoreCollection<ProductRecord>("products");
+
+  // Sales pricing moves an order to "In Progress"; the yard builds it here and
+  // marks it "Ready" so an administrator can schedule a driver.
+  const workOrderFilters = useMemo(
+    () => [where("status", "in", ["In Progress", "Ready"])],
+    [],
+  );
+  const workOrders = useFirestoreCollection<CustomerOrderRecord>(
+    "orders",
+    workOrderFilters,
+  );
+  const customers = useFirestoreCollection<YardCustomerProfile>("users");
+  const customerNameById = useMemo(
+    () =>
+      new Map(
+        customers.items.map((customer) => [
+          customer.id,
+          customer.fullName || customer.email || customer.id,
+        ]),
+      ),
+    [customers.items],
+  );
+  const ordersToBuild = workOrders.items.filter(
+    (order) => order.status === "In Progress",
+  );
+  const readyOrders = workOrders.items.filter(
+    (order) => order.status === "Ready",
+  );
+  const [readyingId, setReadyingId] = useState<string | null>(null);
+  const [workOrderMessage, setWorkOrderMessage] = useState("");
+  const [workOrderError, setWorkOrderError] = useState("");
+
+  const [search, setSearch] = useState("");
+  const [location, setLocation] = useState("All locations");
+  const [lowOnly, setLowOnly] = useState(false);
+  const [editing, setEditing] = useState<YardStock | null>(null);
+  const [addingInventory, setAddingInventory] = useState(false);
+  const [inventoryMessage, setInventoryMessage] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const items = data.inventory.filter((item) => {
+    const matchesSearch = `${item.name} ${item.id} ${item.bay}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+    const matchesLocation =
+      location === "All locations" || item.location === location;
+
+    const matchesStock = !lowOnly || item.quantity < item.minimum;
+
+    return matchesSearch && matchesLocation && matchesStock;
+  });
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!editing) return;
+
+    const form = new FormData(event.currentTarget);
+    const quantity = Number(form.get("quantity"));
+    const bay = String(form.get("bay")).trim();
+    const reason = String(form.get("reason")).trim();
+    const nextLocation = String(form.get("location")) as YardLocation;
+    const dryWeightText = String(form.get("dryWeightPerUnitLbs") ?? "").trim();
+    const moistureText = String(form.get("moisturePercent") ?? "").trim();
+    const dryWeightPerUnitLbs = dryWeightText
+      ? Number(dryWeightText)
+      : editing.dryWeightPerUnitLbs;
+    const moisturePercent = moistureText
+      ? Number(moistureText)
+      : editing.moisturePercent;
+
+    if (
+      !Number.isSafeInteger(quantity) ||
+      quantity < 0 ||
+      quantity > 1_000_000 ||
+      !bay ||
+      bay.length > 24 ||
+      !reason ||
+      reason.length > 240 ||
+      !locations.includes(nextLocation) ||
+      (dryWeightPerUnitLbs !== undefined &&
+        (!Number.isFinite(dryWeightPerUnitLbs) ||
+          dryWeightPerUnitLbs <= 0 ||
+          dryWeightPerUnitLbs > 100_000_000)) ||
+      (moisturePercent !== undefined &&
+        (!Number.isFinite(moisturePercent) ||
+          moisturePercent < 0 ||
+          moisturePercent > 100_000_000)) ||
+      (dryWeightPerUnitLbs === undefined) !== (moisturePercent === undefined)
+    ) {
+      setError(
+        "Enter valid stock details. Weight estimates require both a positive oven-dry weight and non-negative moisture content.",
+      );
+      return;
+    }
+
+    setSaving(true);
+    const saved = await update(
+      (current) => ({
+        ...current,
+        inventory: current.inventory.map((item) =>
+          item.id === editing.id
+            ? {
+                ...item,
+                quantity,
+                bay,
+                location: nextLocation,
+                ...(dryWeightPerUnitLbs !== undefined &&
+                moisturePercent !== undefined
+                  ? { dryWeightPerUnitLbs, moisturePercent }
+                  : {}),
+              }
+            : item,
+        ),
+      }),
+      `${editing.id}: stock set to ${quantity} pieces, ${nextLocation} / ${bay}. Reason: ${reason}`,
+    );
+
+    if (saved) {
+      setEditing(null);
+    } else {
+      setError("Save failed. Check your connection and try again.");
+    }
+    setSaving(false);
+  }
+
+  async function markReady(order: CustomerOrderRecord & { id: string }) {
+    const user = auth.currentUser;
+
+    if (!user) {
+      setWorkOrderError("Sign in again before updating this order.");
+      return;
+    }
+
+    setReadyingId(order.id);
+    setWorkOrderError("");
+    setWorkOrderMessage("");
+
+    try {
+      await runTransaction(db, async (transaction) => {
+        const reference = doc(db, "orders", order.id);
+        const snapshot = await transaction.get(reference);
+
+        if (!snapshot.exists()) {
+          throw new Error("This order no longer exists.");
+        }
+        if (snapshot.data().status !== "In Progress") {
+          throw new Error(
+            "This order was already updated. The list has refreshed.",
+          );
+        }
+
+        transaction.update(reference, {
+          status: "Ready",
+          readyAt: new Date().toISOString(),
+          readyBy: user.uid,
+        });
+      });
+
+      setWorkOrderMessage(`${displayOrderId(order.id)} is ready for delivery.`);
+    } catch (caughtError: unknown) {
+      console.error("Could not mark the order ready.", caughtError);
+      setWorkOrderError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "The order could not be marked ready.",
+      );
+    } finally {
+      setReadyingId(null);
+    }
+  }
 
   return (
     <>
-      <YardHeading
-        eyebrow="YOUR DAILY WORKSPACE"
-        title="Yard overview"
-        description="A clear view of the stock and work ahead."
-      >
-        <Link className="yard-button" href="/yard/mobile">
-          <Smartphone size={18} />
-          Open mobile workspace
-        </Link>
-      </YardHeading>
+      <YardHeading title="Yard inventory" />
 
-      <section className="yard-welcome">
-        <div>
-          <span className="yard-welcome-kicker">
-            FROM THE YARD TO THE WORKSHOP
-          </span>
+      <section className="yard-work-orders" aria-label="Work orders">
+        <header className="yard-work-orders-heading">
+          <div className="yard-work-orders-title">
+            <h2>
+              Work orders
+              <span className="yard-work-orders-total">
+                {ordersToBuild.length + readyOrders.length}
+              </span>
+            </h2>
+          </div>
+          <div className="yard-work-orders-summary" aria-label="Work order summary">
+            <span className="yard-work-orders-summary-item build">
+              <span aria-hidden="true" />
+              {ordersToBuild.length} to build
+            </span>
+            <span className="yard-work-orders-summary-item ready">
+              <span aria-hidden="true" />
+              {readyOrders.length} ready
+            </span>
+          </div>
+        </header>
 
-          <h2>Keep the day moving.</h2>
-
-          <p>
-            Check your stock. Prepare the next order.
-            <br />
-            Keep your crew in the loop.
+        {workOrderError && (
+          <p className="yard-form-error" role="alert">
+            {workOrderError}
           </p>
+        )}
+        {workOrderMessage && (
+          <p className="yard-notice" role="status">
+            {workOrderMessage}
+          </p>
+        )}
 
-          <Link href="/yard/workOrders">
-            View work orders <ArrowRight size={18} />
-          </Link>
-        </div>
-
-        <div className="yard-wood-art" aria-hidden="true">
-          <Trees size={116} strokeWidth={1} />
-          <span>THE CEDAR SHOP</span>
-          <small>YARD OPERATIONS</small>
-        </div>
-      </section>
-
-      <section className="yard-metrics" aria-label="Yard summary">
-        {metrics.map(({ label, value, note, icon: Icon }) => (
-          <article key={label}>
-            <div className="yard-metric-label">
-              {label}
-              <Icon size={19} />
-            </div>
-
-            <strong>{value}</strong>
-            <p>{note}</p>
-          </article>
-        ))}
-      </section>
-
-      <div className="yard-columns">
-        <section className="yard-panel">
-          <div className="yard-section-head">
-            <div>
-              <h2>Work order queue</h2>
-              <p>Next up in the workshop</p>
-            </div>
-
-            <Link href="/yard/workOrders">
-              View all <ArrowUpRight size={16} />
-            </Link>
-          </div>
-
-          <div className="yard-order-list">
-            {activeOrders.length ? (
-              activeOrders.slice(0, 3).map((order) => (
-                <Link
-                  href="/yard/workOrders"
-                  className="yard-order-row"
-                  key={order.id}
-                >
-                  <span className="yard-square-icon">
-                    <ClipboardList size={21} />
-                  </span>
-
-                  <div>
-                    <small>
-                      {order.id} · Due {shortDate(order.due)}
-                    </small>
-                    <h3>{order.title}</h3>
-                    <p>
-                      {order.quantity} pieces · {order.cutLength} in cut length
-                    </p>
-                  </div>
-
-                  <YardBadge
-                    tone={order.status === "In progress" ? "green" : "muted"}
-                  >
-                    {order.status}
-                  </YardBadge>
-                </Link>
-              ))
-            ) : (
-              <p className="yard-empty">All work orders are complete.</p>
-            )}
-          </div>
-        </section>
-
-        <section className="yard-panel">
-          <div className="yard-section-head">
-            <div>
-              <h2>Needs attention</h2>
-              <p>Check before the next job</p>
-            </div>
-
-            <span className="yard-count">{lowStock.length}</span>
-          </div>
-
-          {lowStock.map((item) => (
-            <div className="yard-alert-row" key={item.id}>
-              <TriangleAlert size={18} />
-
+        {ordersToBuild.length + readyOrders.length === 0 &&
+          !workOrders.loading && (
+            <div className="yard-work-orders-empty">
+              <span className="yard-work-orders-empty-icon">
+                <CheckCircle2 size={22} aria-hidden="true" />
+              </span>
               <div>
-                <strong>{item.name}</strong>
-                <p>
-                  {item.quantity} pieces left · Bay {item.bay}
-                </p>
+                <strong>All caught up</strong>
+                <p>No work orders are waiting on the yard.</p>
               </div>
-
-              <Link
-                href="/yard/inventory"
-                aria-label={`Review ${item.name}`}
-              >
-                <ArrowRight size={18} />
-              </Link>
             </div>
-          ))}
-
-          {!lowStock.length && (
-            <p className="yard-empty">
-              All stock lines are above their minimum.
-            </p>
           )}
 
-          <Link href="/yard/losses" className="yard-report-link">
-            Found damaged lumber?
+        <div className="yard-work-order-grid">
+          {ordersToBuild.map((order) => (
+            <article key={order.id} className="yard-work-order">
+              <header className="yard-work-order-header">
+                <div className="yard-work-order-reference">
+                  <span className="yard-work-order-icon">
+                    <Package size={18} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <small>Work order</small>
+                    <strong>{displayOrderId(order.id)}</strong>
+                  </span>
+                </div>
+                <YardBadge tone="amber">To build</YardBadge>
+              </header>
+              <div className="yard-work-order-body">
+                <h3>{order.productType || displayWorkOrderItems(order.items)}</h3>
+                {order.dimensions && (
+                  <p className="yard-work-order-dimensions">
+                    {order.dimensions}
+                  </p>
+                )}
+                <div className="yard-work-order-details">
+                  <div className="yard-work-order-quantity">
+                    <strong>{order.quantity}</strong>
+                    <span>{order.unit}</span>
+                  </div>
+                  <div className="yard-work-order-meta">
+                    <span>
+                      <UserRound size={15} aria-hidden="true" />
+                      {customerNameById.get(order.customerUid) ?? "Customer"}
+                    </span>
+                    <span>
+                      <CalendarDays size={15} aria-hidden="true" />
+                      {order.deliveryDate
+                        ? `Needed ${order.deliveryDate}`
+                        : "No date requested"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <footer className="yard-work-order-footer">
+                <button
+                  className="yard-button"
+                  type="button"
+                  disabled={readyingId === order.id}
+                  onClick={() => markReady(order)}
+                >
+                  {readyingId === order.id
+                    ? "Marking ready…"
+                    : "Mark ready for delivery"}
+                  {readyingId !== order.id && (
+                    <ArrowRight size={17} aria-hidden="true" />
+                  )}
+                </button>
+              </footer>
+            </article>
+          ))}
+
+          {readyOrders.map((order) => (
+            <article key={order.id} className="yard-work-order ready">
+              <header className="yard-work-order-header">
+                <div className="yard-work-order-reference">
+                  <span className="yard-work-order-icon">
+                    <Package size={18} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <small>Work order</small>
+                    <strong>{displayOrderId(order.id)}</strong>
+                  </span>
+                </div>
+                <YardBadge tone="green">Ready</YardBadge>
+              </header>
+              <div className="yard-work-order-body">
+                <h3>{order.productType || displayWorkOrderItems(order.items)}</h3>
+                {order.dimensions && (
+                  <p className="yard-work-order-dimensions">
+                    {order.dimensions}
+                  </p>
+                )}
+                <div className="yard-work-order-details">
+                  <div className="yard-work-order-quantity">
+                    <strong>{order.quantity}</strong>
+                    <span>{order.unit}</span>
+                  </div>
+                  <div className="yard-work-order-meta">
+                    <span>
+                      <UserRound size={15} aria-hidden="true" />
+                      {customerNameById.get(order.customerUid) ?? "Customer"}
+                    </span>
+                    <span>
+                      <CheckCircle2 size={15} aria-hidden="true" />
+                      {order.deliveryId
+                        ? "Delivery scheduled"
+                        : "Waiting to be scheduled"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <footer className="yard-work-order-footer ready">
+                <span>
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  Ready for delivery
+                </span>
+              </footer>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {productsError && (
+        <p className="yard-form-error" role="alert">
+          {productsError}
+        </p>
+      )}
+      {inventoryMessage && (
+        <p className="yard-notice" role="status">
+          {inventoryMessage}
+        </p>
+      )}
+
+      <div className="yard-location-grid">
+        {["Outdoor yard", "Warehouse", "Kiln"].map((area) => (
+          <button
+            key={area}
+            onClick={() =>
+              setLocation(location === area ? "All locations" : area)
+            }
+            className={`yard-location-card ${
+              location === area ? "selected" : ""
+            }`}
+            aria-pressed={location === area}
+          >
+            <MapPin size={21} />
+
             <span>
-              Log a loss report <ArrowRight size={16} />
+              <strong>{area}</strong>
+              <small>{piecesByArea.get(area) ?? 0} pieces on hand</small>
             </span>
-          </Link>
-        </section>
+          </button>
+        ))}
       </div>
 
-      <section className="yard-panel yard-activity">
-        <div className="yard-section-head">
-          <div>
-            <h2>Recent activity</h2>
-            <p>Recent changes across the yard workspace</p>
-          </div>
+      <section className="yard-panel">
+        <div className="yard-toolbar">
+          <SearchField
+            value={search}
+            onChange={setSearch}
+            placeholder="Search product, SKU or bay…"
+            ariaLabel="Search inventory"
+            className="sm:max-w-xs"
+          />
 
-          <YardBadge tone="muted">Live updates</YardBadge>
+          <div className="yard-toolbar-actions">
+            <select
+              aria-label="Filter storage location"
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+            >
+              {["All locations", "Outdoor yard", "Warehouse", "Kiln"].map(
+                (area) => (
+                  <option key={area}>{area}</option>
+                ),
+              )}
+            </select>
+
+            <button
+              className={`yard-button secondary ${lowOnly ? "selected" : ""}`}
+              aria-pressed={lowOnly}
+              onClick={() => setLowOnly(!lowOnly)}
+            >
+              <SlidersHorizontal size={16} />
+              Low stock
+            </button>
+
+            <button
+              className="yard-button"
+              type="button"
+              onClick={() => setAddingInventory(true)}
+            >
+              <Plus size={17} />
+              Add inventory
+            </button>
+          </div>
         </div>
 
-        {data.activity.slice(0, 4).map((item) => (
-          <div key={item.id} className="yard-activity-row">
-            <span className="yard-dot" />
-            <p>{item.text}</p>
-            <time dateTime={item.at}>{shortDate(item.at)}</time>
-          </div>
-        ))}
+        <div className="yard-section-head">
+          <h2>
+            Stock list
+            <span className="yard-inline-count">{items.length}</span>
+          </h2>
+        </div>
+
+        <div className="yard-table-wrap">
+          <table className="yard-table">
+            <thead>
+              <tr>
+                <th>Product / SKU</th>
+                <th>Storage</th>
+                <th>On hand</th>
+                <th>Status</th>
+                <th>
+                  <span className="yard-sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <div className="yard-product">
+                      <span className="yard-square-icon">
+                        <Package size={21} />
+                      </span>
+
+                      <div>
+                        <strong>{item.name}</strong>
+                        <small>
+                          {item.id} · {item.dimensions}
+                        </small>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    {item.location}
+                    <small>Bay {item.bay}</small>
+                  </td>
+
+                  <td>
+                    <strong>{item.quantity}</strong>
+                    <small>Min. {item.minimum}</small>
+                    {item.reserved ? (
+                      <small>{item.reserved} reserved for orders</small>
+                    ) : null}
+                    <small>{estimatedWeightLabel(item)}</small>
+                  </td>
+
+                  <td>
+                    <YardBadge
+                      tone={item.quantity < item.minimum ? "amber" : "green"}
+                    >
+                      {item.quantity < item.minimum ? "Low stock" : "In stock"}
+                    </YardBadge>
+                  </td>
+
+                  <td>
+                    <button
+                      className="yard-button secondary"
+                      aria-label={`Update ${item.name}`}
+                      onClick={() => {
+                        setEditing(item);
+                        setError("");
+                      }}
+                    >
+                      Update
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {!items.length && (
+          <EmptyState>
+            No stock matches these filters. Try another product or location.
+          </EmptyState>
+        )}
       </section>
+
+      {editing && (
+        <YardDialog title="Update inventory" onClose={() => setEditing(null)}>
+          <form className="yard-form" onSubmit={save}>
+            <p>
+              {editing.name} · {editing.id}
+            </p>
+
+            <label>
+              Pieces On Hand
+              <input
+                name="quantity"
+                type="number"
+                min="0"
+                max="1000000"
+                step="1"
+                required
+                defaultValue={editing.quantity}
+              />
+            </label>
+
+            <div className="yard-form-grid">
+              <label>
+                Storage location
+                <select name="location" defaultValue={editing.location}>
+                  {["Outdoor yard", "Warehouse", "Kiln"].map((area) => (
+                    <option key={area}>{area}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="yard-form-grid">
+              <label>
+                Weight Per Piece
+                <input
+                  name="dryWeightPerUnitLbs"
+                  type="number"
+                  min="0.01"
+                  step="1"
+                  defaultValue={editing.dryWeightPerUnitLbs ?? "0"}
+                />
+              </label>
+
+              <label>
+                Moisture Content (%)
+                <input
+                  name="moisturePercent"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  defaultValue={editing.moisturePercent ?? "0"}
+                />
+              </label>
+            </div>
+
+            <label>
+              Reason For Adjustment
+              <textarea
+                name="reason"
+                required
+                maxLength={240}
+                placeholder="For example: physical stock count completed"
+              />
+            </label>
+            {error && (
+              <p className="yard-form-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <div className="yard-form-actions">
+              <button
+                type="button"
+                className="yard-button secondary"
+                onClick={() => setEditing(null)}
+              >
+                Cancel
+              </button>
+
+              <button className="yard-button" type="submit" disabled={saving}>
+                {saving ? "Saving…" : "Save inventory"}
+              </button>
+            </div>
+          </form>
+        </YardDialog>
+      )}
+
+      {addingInventory && (
+        <AddInventoryDialog
+          products={products}
+          inventory={data.inventory}
+          onClose={() => setAddingInventory(false)}
+          onSaved={(message) => {
+            setAddingInventory(false);
+            setInventoryMessage(message);
+          }}
+        />
+      )}
     </>
   );
 }

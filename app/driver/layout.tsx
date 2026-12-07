@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
 import DriverAccess from "@/components/driver/DriverAccess";
-import type { ChildrenProps } from "@/types/types";
+import type { ChildrenProps } from "@/utils/types/types";
 import "@/styles/driver.css";
 
 export const metadata: Metadata = {

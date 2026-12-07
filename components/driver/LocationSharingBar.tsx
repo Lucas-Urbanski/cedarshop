@@ -1,6 +1,9 @@
 import { LocateFixed, LocateOff, Pause, Play } from "lucide-react";
 
-import type { DriverLocation, LocationSharingStatus } from "@/types/types";
+import type {
+  DriverLocation,
+  LocationSharingStatus,
+} from "@/utils/types/types";
 
 interface LocationSharingBarProps {
   status: LocationSharingStatus;

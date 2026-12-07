@@ -32,10 +32,11 @@ firebase deploy --only firestore:rules --project cedarshoplms
 
 Access is restricted by the collection-specific rules: customer records
 are owner-scoped, inventory costs are administrator-only, and drivers can
-update only delivery status. Loss-report photos are resized and compressed in
-the browser before being saved directly in their Firestore report document.
-Staff roles must be assigned through a trusted Firebase Admin SDK environment,
-never from client code.
+update only permitted delivery fields. Live driver coordinates are limited to
+the assigned in-progress delivery. Loss-report photos are resized and
+compressed in the browser before being saved directly in their Firestore report
+document. Staff roles must be assigned through a trusted Firebase Admin SDK
+environment, never from client code.
 
 This app is statically exported, so page guards provide navigation and UI
 protection rather than server-side authorization. Firestore rules are the
@@ -53,6 +54,11 @@ Existing workspaces use these collections:
 - `yardWorkOrders`, `yardLossReports`, and `yardActivity`: yard operations.
 - `weightCalculations`: saved manual measurements and informational weight estimates.
 - `system/demoFixturesV1`: one-time demo seed marker.
+
+Administrators and yard staff can receive stock for existing catalog products
+or create a new product with its initial inventory from the Admin or Yard
+inventory page. New catalog products include a sale price; inventory costs
+remain administrator-only.
 
 ## Lumber weight calculations
 
@@ -74,6 +80,26 @@ These client-generated estimates are informational; authoritative pricing or
 inventory decisions require trusted backend validation. Hardware integration,
 and report generation are not implemented yet. **Weight history** in the yard
 workspace shows the latest 50 saved calculations, including the target used.
+
+## Live delivery tracking
+
+The driver dashboard writes GPS updates to the assigned in-progress delivery.
+Customers can open **Track Delivery** in the portal to see the driver's
+location, route, and estimated arrival. Address geocoding and route calculation
+run in the `updateDeliveryRoute` Firebase callable function so the
+OpenRouteService key is never included in the static web or Tauri bundle.
+
+Set the `ORS_API_KEY` Firebase Functions secret before deployment, then deploy
+the backend and Firestore rules:
+
+```bash
+firebase functions:secrets:set ORS_API_KEY --project cedarshoplms
+firebase deploy --only functions,firestore:rules --project cedarshoplms
+```
+
+For local development, create the ignored `functions/.secret.local` file with
+an `ORS_API_KEY` entry, enable `NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true`, and
+run `npm run emulators`. The Functions emulator uses port `5001`.
 
 To run the calculation tests:
 

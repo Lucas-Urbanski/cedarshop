@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ChevronLeft,
   ChevronRight,
   Menu,
-  ScanLine,
+  Plus,
   Search,
   ShieldAlert,
   ShoppingCart,
@@ -14,42 +15,43 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import Navbar from "@/components/NavBar";
-import ProductCard from "@/components/store/ProductCard";
+import SiteHeader from "@/components/siteHeader";
+import SiteNav from "@/components/siteNav";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import type {
   ProductCardData,
+  ProductCardProps,
   UserProfile,
   WorkflowNavigationItem,
-} from "@/types/types";
-import { auth, db } from "@/utils/firebase";
-import { getUserRole } from "@/utils/userProfile";
-import { doc, getDoc } from "firebase/firestore";
+} from "@/utils/types/types";
+import { auth } from "@/utils/firebase";
+import { confirmEmailVerified, loadSignedInAccount } from "@/utils/userProfile";
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { ProductRecord } from "@/types/business";
+import "@/styles/storefront.css";
+import type { ProductRecord } from "@/utils/types/types";
 
 const workflowNavigation: WorkflowNavigationItem[] = [
   {
-    label: "Customer Portal",
+    label: "My Cart",
     href: "/portal",
     role: "Customer",
     icon: <ShoppingCart aria-hidden="true" />,
   },
   {
-    label: "Sales Counter & POS",
+    label: "Sales Dashboard",
     href: "/sales",
     role: "SalesStaff",
     icon: <Trees aria-hidden="true" />,
   },
   {
-    label: "Yard & Mobile PWA",
+    label: "Yard Dashboard",
     href: "/yard",
     role: "FloorStaff",
-    icon: <ScanLine aria-hidden="true" />,
+    icon: <Trees aria-hidden="true" />,
   },
   {
-    label: "Driver Delivery App",
-    href: "/driver/dashboard",
+    label: "Driver Dashboard",
+    href: "/driver",
     role: "Driver",
     icon: <Truck aria-hidden="true" />,
   },
@@ -60,6 +62,59 @@ const workflowNavigation: WorkflowNavigationItem[] = [
     icon: <ShieldAlert aria-hidden="true" />,
   },
 ];
+
+const productPhotos: { match: RegExp; src: string }[] = [
+  { match: /post|4\s*x\s*4|6\s*x\s*6|8\s*x\s*8/i, src: "/images/store/post.jpg" },
+  { match: /beam|timber|mantel/i, src: "/images/store/timber.jpg" },
+  { match: /fence|picket|rail/i, src: "/images/store/fence.jpg" },
+  { match: /deck|plank|board|1\s*x\s*[46]|5\/4/i, src: "/images/store/decking.jpg" },
+  { match: /2\s*x\s*4|stud|dimension/i, src: "/images/store/2x4.jpg" },
+];
+
+function productPhoto(name: string) {
+  return (
+    productPhotos.find(({ match }) => match.test(name))?.src ??
+    "/images/store/yard.jpg"
+  );
+}
+
+function ProductCard({ product }: ProductCardProps) {
+  return (
+    <article className="popularProductCard">
+      <div className="productCardMedia">
+        <Image
+          src={productPhoto(product.name)}
+          alt=""
+          fill
+          sizes="(max-width: 760px) 70vw, 18vw"
+          className="productCardImage"
+        />
+        <div className="productCardActions">
+          <Link
+            href={`/portal/newOrders/?product=${encodeURIComponent(product.sku)}`}
+            className="productAction productCartAction"
+            aria-label={`Add ${product.name} to cart`}
+          >
+            <Plus aria-hidden="true" />
+            Request
+          </Link>
+        </div>
+      </div>
+      <div className="productCardDetails">
+        {product.lowStock ? (
+          <p className="productStockWarning">
+            <span aria-hidden="true">!</span> Low Stock
+          </p>
+        ) : null}
+        <h3>{product.name}</h3>
+        <p className="productSku">SKU: {product.sku}</p>
+        <p className="productPrice">
+          ${product.price} <span>/each</span>
+        </p>
+      </div>
+    </article>
+  );
+}
 
 export default function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -104,13 +159,12 @@ export default function HomePage() {
       auth,
       async (firebaseUser) => {
         const currentCheck = ++authCheck;
-        const isLatestCheck = () =>
-          isCurrent && currentCheck === authCheck;
+        const isLatestCheck = () => isCurrent && currentCheck === authCheck;
 
         setLoading(true);
         setAuthError(null);
 
-        if (!firebaseUser || !firebaseUser.emailVerified) {
+        if (!firebaseUser || !(await confirmEmailVerified(firebaseUser))) {
           if (firebaseUser) {
             try {
               await signOut(auth);
@@ -130,30 +184,13 @@ export default function HomePage() {
         }
 
         try {
-          const profileSnapshot = await getDoc(
-            doc(db, "users", firebaseUser.uid),
-          );
-          if (!profileSnapshot.exists()) {
-            throw new Error(
-              "Your Cedar Shop account profile could not be found.",
-            );
-          }
-
-          const profile = profileSnapshot.data();
-          const roleValue = getUserRole(profile.role);
-          if (!roleValue) {
-            throw new Error("Your Cedar Shop account role is not recognized.");
-          }
+          const account = await loadSignedInAccount(firebaseUser);
 
           if (isLatestCheck()) {
             setUser({
-              name:
-                (typeof profile.fullName === "string" && profile.fullName) ||
-                firebaseUser.displayName ||
-                firebaseUser.email ||
-                "Customer",
-              email: firebaseUser.email ?? "",
-              role: roleValue,
+              name: account.fullName,
+              email: account.email,
+              role: account.role,
             });
             setAuthError(null);
           }
@@ -207,7 +244,11 @@ export default function HomePage() {
   return (
     <main className="storefront">
       <div className="storeHeader">
-        <Navbar user={user}>
+        <SiteHeader
+          variant="storefront"
+          displayName={user?.name}
+          signedIn={user !== null}
+        >
           <label className="storeSearch">
             <Search aria-hidden="true" />
             <input
@@ -218,7 +259,7 @@ export default function HomePage() {
               onChange={(event) => setProductSearch(event.target.value)}
             />
           </label>
-        </Navbar>
+        </SiteHeader>
         <nav className="storeNavigation" aria-label="Workflow navigation">
           <button
             type="button"
@@ -230,21 +271,14 @@ export default function HomePage() {
             {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
             <span>{menuOpen ? "Close" : "Menu"}</span>
           </button>
-          <div
-            id="store-navigation-links"
-            className={`storeNavigationLinks${menuOpen ? " storeNavigationOpen" : ""}`}
-          >
-            {availableWorkflows.map((item) => (
-              <Link
-                href={item.href}
-                key={item.label}
-                onClick={() => setMenuOpen(false)}
-              >
-                {item.icon}
-                {item.label}
-              </Link>
-            ))}
-          </div>
+          <SiteNav
+            variant="storefront"
+            label="Workflow navigation"
+            items={availableWorkflows}
+            listId="store-navigation-links"
+            listClassName={menuOpen ? "storeNavigationOpen" : ""}
+            onNavigate={() => setMenuOpen(false)}
+          />
         </nav>
       </div>
       {authError ? (
@@ -253,7 +287,9 @@ export default function HomePage() {
         </p>
       ) : null}
       {productsError ? (
-        <p className="storeAuthError" role="alert">{productsError}</p>
+        <p className="storeAuthError" role="alert">
+          {productsError}
+        </p>
       ) : null}
 
       <section className="storeHero" aria-labelledby="hero-title">
@@ -279,9 +315,7 @@ export default function HomePage() {
                   : "No products are currently available."}
               </p>
             )}
-            {productsLoading && (
-              <p role="status">Loading products…</p>
-            )}
+            {productsLoading && <p role="status">Loading products…</p>}
           </div>
           <button
             className="popularProductsPrevious"
@@ -320,6 +354,22 @@ export default function HomePage() {
             Whether you are planning a weekend project or managing a jobsite, we
             are here to help you get started.
           </p>
+        </div>
+        <div className="storeHighlightsMedia">
+          <Image
+            src="/images/store/yard.jpg"
+            alt="Cedar lumber stacked in the covered yard"
+            width={1000}
+            height={750}
+            sizes="(max-width: 760px) 90vw, 40vw"
+          />
+          <Image
+            src="/images/store/workshop.jpg"
+            alt="A planed cedar board in the workshop"
+            width={1000}
+            height={750}
+            sizes="(max-width: 760px) 90vw, 40vw"
+          />
         </div>
       </section>
     </main>

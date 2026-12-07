@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChildrenProps, Theme, ThemeContextValue } from "@/types/types";
+import type { ChildrenProps, Theme, ThemeContextValue } from "@/utils/types/types";
 import {
   createContext,
   useContext,
@@ -16,11 +16,11 @@ function getThemeSnapshot(): Theme {
   const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
   return storedTheme === "light" || storedTheme === "dark"
     ? storedTheme
-    : "dark";
+    : "light";
 }
 
 function getServerThemeSnapshot(): Theme {
-  return "dark";
+  return "light";
 }
 
 function subscribeToTheme(listener: () => void) {

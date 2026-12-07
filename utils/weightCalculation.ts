@@ -1,4 +1,7 @@
-import type { WeightCalculationInput, WeightCalculationResult } from "../types/weight";
+import type {
+  WeightCalculationInput,
+  WeightCalculationResult,
+} from "./types/types";
 
 /** Calculate estimates in the same unit as measuredWeight, without rounding. */
 export function calculateWeight(

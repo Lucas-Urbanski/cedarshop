@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Camera, Check, RotateCcw, X } from "lucide-react";
 
-import type { DeliveryProofDialogProps } from "@/types/types";
+import type { DeliveryProofDialogProps } from "@/utils/types/types";
 import { compressProofPhoto } from "@/utils/deliveryProof";
 
 export default function DeliveryProofDialog({

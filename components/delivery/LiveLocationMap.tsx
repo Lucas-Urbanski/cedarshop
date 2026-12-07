@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import type { DriverLocation } from "@/types/types";
+import type { DriverLocation } from "@/utils/types/types";
 import {
   describeLocationAge,
   locationAgeMs,

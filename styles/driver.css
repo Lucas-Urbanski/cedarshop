@@ -742,6 +742,47 @@
   opacity: 0.78;
 }
 
+.driver-welcome {
+  min-height: 210px;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 90% 15%, rgb(214 182 111 / 16%), transparent 26rem),
+    linear-gradient(125deg, #15533d 0%, #0c362a 72%, #09281f 100%);
+  box-shadow: 0 1rem 2.75rem rgb(10 42 29 / 18%);
+}
+
+.driver-metrics article,
+.driver-stop-card {
+  border-radius: 15px;
+  box-shadow: 0 0.75rem 2rem var(--shadow);
+}
+
+.driver-metrics article {
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+
+.driver-metrics article:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+}
+
+.driver-stop-card {
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.driver-stop-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+  box-shadow: 0 1rem 2.5rem var(--shadow);
+}
+
+.driver-search,
+.driver-filter select {
+  min-height: 46px;
+  border-radius: 11px;
+  background: var(--surface);
+}
+
 .driver-stop-head {
   display: flex;
   align-items: flex-start;
@@ -771,8 +812,8 @@
 }
 
 .status-ready {
-  background: #bc852b20;
-  color: #dfb95f;
+  background: var(--warning-surface);
+  color: var(--warning);
 }
 
 .status-in-progress {
@@ -781,8 +822,8 @@
 }
 
 .status-delivered {
-  background: #16653425;
-  color: #86efac;
+  background: var(--success-surface);
+  color: var(--success);
 }
 
 :root[data-theme="light"] .status-ready {
@@ -1373,6 +1414,20 @@ a.driver-complete-button {
   color: var(--text-muted);
   font: inherit;
   cursor: pointer;
+}
+
+.driver-proof-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.driver-proof-photo-actions-capture {
+  display: grid;
+}
+
+.driver-proof-photo-actions-capture .driver-proof-capture {
+  width: 100%;
 }
 
 .driver-proof-capture svg {

@@ -14,24 +14,18 @@ import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type {
   CustomerOrderRecord,
   DeliveryRecord,
-  DriverProfileRecord,
+  DriverProfile,
+  Identified,
   InventoryRecord,
-} from "@/types/business";
-import type { Identified } from "@/types/types";
+} from "@/utils/types/types";
+import {
+  cardClass,
+  inputClass,
+  primaryButtonDisabled as primaryButton,
+  secondaryButton,
+} from "@/styles/tailwind";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
 import { db } from "@/utils/firebase";
-
-const cardClass =
-  "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm";
-
-const inputClass =
-  "w-full rounded-lg border border-[var(--border-hover)] bg-[var(--surface-muted)] px-3 py-2.5 text-[var(--text-primary)] outline-none focus:border-[var(--accent)]";
-
-const primaryButton =
-  "rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50";
-
-const secondaryButton =
-  "rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent)] disabled:opacity-50";
 
 const timeWindows = [
   "8:00 – 10:00 AM",
@@ -47,9 +41,9 @@ const driverRoleValues = ["Driver", "driver"];
 const countableUnits = ["pieces", "sheets"];
 
 const statusStyles: Record<string, string> = {
-  Ready: "border-amber-500/30 bg-amber-500/10 text-amber-500",
+  Ready: "border-amber-500/30 bg-amber-500/10 text-[var(--warning)]",
   "In Progress": "border-sky-500/30 bg-sky-500/10 text-sky-500",
-  Delivered: "border-green-500/30 bg-green-500/10 text-green-500",
+  Delivered: "border-green-500/30 bg-green-500/10 text-[var(--success)]",
 };
 
 function displayOrderId(id: string) {
@@ -76,10 +70,9 @@ interface ScheduleForm {
   stockId: string;
   stockQuantity: string;
 }
-
 export default function AdminDeliveriesPage() {
   const pendingFilters = useMemo(
-    () => [where("status", "in", ["Pending", "In Progress"])],
+    () => [where("status", "==", "Ready")],
     [],
   );
   const driverFilters = useMemo(
@@ -90,7 +83,7 @@ export default function AdminDeliveriesPage() {
     "orders",
     pendingFilters,
   );
-  const drivers = useFirestoreCollection<DriverProfileRecord>(
+  const drivers = useFirestoreCollection<DriverProfile>(
     "users",
     driverFilters,
   );
@@ -132,7 +125,7 @@ export default function AdminDeliveriesPage() {
     setMessage("");
     setSchedulingOrder(order);
     const stock =
-      inventory.items.find((item) => item.id === order.productSku) ??
+      inventory.items.find((item) => item.id === order.sku) ??
       inventory.items.find((item) => item.name === order.productType);
     const initial: ScheduleForm = {
       driverUid: drivers.items[0]?.id ?? "",
@@ -175,8 +168,13 @@ export default function AdminDeliveriesPage() {
             }
           : current,
       );
-    } catch (caughtError) {
+    } catch (caughtError: unknown) {
       console.error("Could not load the customer profile.", caughtError);
+      setError(
+        caughtError instanceof Error
+          ? `Could not load customer details: ${caughtError.message}`
+          : "Could not load customer details. Please try again.",
+      );
     }
   }
 
@@ -231,7 +229,7 @@ export default function AdminDeliveriesPage() {
         if (current.deliveryId) {
           throw new Error("This order already has a scheduled delivery.");
         }
-        if (!["Pending", "In Progress"].includes(current.status)) {
+        if (current.status !== "Ready") {
           throw new Error(`Orders that are ${current.status} cannot be scheduled.`);
         }
 
@@ -253,6 +251,9 @@ export default function AdminDeliveriesPage() {
           status: "Ready",
           items,
           customerUid: current.customerUid,
+          ...(typeof current.sku === "string" && current.sku
+            ? { sku: current.sku }
+            : {}),
           driverUid: form.driverUid,
           driverName: driverName(form.driverUid),
           deliveryDate: form.deliveryDate,
@@ -273,7 +274,6 @@ export default function AdminDeliveriesPage() {
           updatedAt: now,
         });
         transaction.update(orderRef, {
-          status: "In Progress",
           deliveryId: deliveryRef.id,
           updatedAt: now,
         });
@@ -300,21 +300,16 @@ export default function AdminDeliveriesPage() {
   return (
     <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
       <header>
-        <p className="eyebrow">The Cedar Shop</p>
         <h1 className="text-3xl font-bold tracking-tight">Delivery scheduling</h1>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          Assign customer orders to a driver. Drivers&apos; status changes and
-          proof photos update the customer&apos;s order automatically.
-        </p>
       </header>
 
       {loadError && (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--danger)]">
           {loadError}
         </p>
       )}
       {message && (
-        <p role="status" className="text-sm text-green-600">
+        <p role="status" className="text-sm text-[var(--success)]">
           {message}
         </p>
       )}
@@ -325,22 +320,12 @@ export default function AdminDeliveriesPage() {
             <h2 id="unscheduled-title" className="text-xl font-bold">
               Orders awaiting delivery
             </h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              Customer orders that do not have a delivery yet.
-            </p>
           </div>
-          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-sm font-semibold text-amber-500">
+          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-sm font-semibold text-[var(--warning)]">
             {unscheduledOrders.length} to schedule
           </span>
         </div>
-
-        {!drivers.loading && drivers.items.length === 0 && (
-          <p className="mb-4 text-sm text-amber-500">
-            No driver accounts were found. Assign the Driver role to a user
-            before scheduling deliveries.
-          </p>
-        )}
-
+        
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="text-[var(--text-muted)]">
@@ -396,10 +381,6 @@ export default function AdminDeliveriesPage() {
         <h2 id="scheduled-title" className="text-xl font-bold">
           Scheduled deliveries
         </h2>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Live status from drivers. Demonstration route records are hidden.
-        </p>
-
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="text-[var(--text-muted)]">
@@ -622,7 +603,7 @@ export default function AdminDeliveriesPage() {
             </div>
 
             {error && (
-              <p role="alert" className="text-sm text-red-500">
+              <p role="alert" className="text-sm text-[var(--danger)]">
                 {error}
               </p>
             )}

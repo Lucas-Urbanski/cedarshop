@@ -1,4 +1,4 @@
-import type { DriverLocation } from "@/types/types";
+import type { DriverLocation } from "@/utils/types/types";
 
 /** A shared position older than this is shown as possibly out of date. */
 export const staleLocationMs = 3 * 60_000;

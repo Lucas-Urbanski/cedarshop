@@ -8,7 +8,7 @@ import WorkspaceShell from "@/components/workspace/WorkspaceShell";
 import type {
   ChildrenProps,
   WorkspaceNavigationItem,
-} from "@/types/types";
+} from "@/utils/types/types";
 
 const driverRoles = ["Driver", "Administrator"] as const;
 
@@ -23,6 +23,16 @@ const navigation: readonly WorkspaceNavigationItem[] = [
     label: "Route stops",
     icon: "mapPin",
   },
+  {
+    href: "/driver",
+    label: "Delivery tracking",
+    icon: "truck",
+  },
+  {
+    href: "/downloads",
+    label: "Install app",
+    icon: "mobile",
+  },
 ];
 
 function DriverShell({ children }: ChildrenProps) {
@@ -30,7 +40,7 @@ function DriverShell({ children }: ChildrenProps) {
 
   useEffect(() => {
     const updateConnection = () => setOnline(navigator.onLine);
-    updateConnection();
+    const frame = window.requestAnimationFrame(updateConnection);
     window.addEventListener("online", updateConnection);
     window.addEventListener("offline", updateConnection);
 
@@ -46,6 +56,7 @@ function DriverShell({ children }: ChildrenProps) {
     }
 
     return () => {
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("online", updateConnection);
       window.removeEventListener("offline", updateConnection);
     };

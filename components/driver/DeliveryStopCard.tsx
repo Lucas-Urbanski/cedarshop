@@ -1,5 +1,5 @@
 import { Camera, Check, Clock3, Image as ImageIcon, MapPin, Navigation, Package, Phone, Truck } from "lucide-react";
-import type { DeliveryStopCardProps } from "@/types/types";
+import type { DeliveryStopCardProps } from "@/utils/types/types";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
 import { navigationUrl } from "@/utils/driverNavigation";
 

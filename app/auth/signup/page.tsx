@@ -19,7 +19,7 @@ import { GuestOnly } from "@/components/auth/guestOnly";
 import { GoogleSignInButton } from "@/components/auth/googleSignInButton";
 import { PasswordInput } from "@/components/auth/passwordInput";
 import { registerShopUser } from "@/utils/firebase";
-import type { SignUpFormValues } from "@/types/types";
+import type { SignUpFormValues } from "@/utils/types/types";
 
 const signUpSchema = z.object({
   fullName: z.string().trim().min(1, "Please enter your name."),

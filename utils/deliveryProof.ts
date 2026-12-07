@@ -4,7 +4,7 @@
  */
 export const maxProofPhotoLength = 400_000;
 
-/** Phone cameras commonly produce 3–12 MB images; they are resized below. */
+/** Phone cameras commonly produce 3-12 MB images; they are resized below. */
 const maxProofInputBytes = 20_000_000;
 
 const attempts = [

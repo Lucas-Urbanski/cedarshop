@@ -3,7 +3,7 @@
 import { useEffect, useId } from "react";
 import { X } from "lucide-react";
 
-import type { DeliveryProofViewerProps } from "@/types/types";
+import type { DeliveryProofViewerProps } from "@/utils/types/types";
 import { formatDeliveryTime } from "@/utils/deliveryProof";
 
 export default function DeliveryProofViewer({

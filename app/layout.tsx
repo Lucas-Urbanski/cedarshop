@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "@/styles/globals.css";
 import "@/styles/workspace.css";
 import { ThemeProvider } from "@/components/themeProvider";
-import type { ChildrenProps } from "@/types/types";
+import type { ChildrenProps } from "@/utils/types/types";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,6 +18,14 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "The Cedar Shop",
   description: "Cedar Shop Lumber Management System",
+  icons: {
+    apple: "/cedarshop-icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Cedar Shop",
+    statusBarStyle: "default",
+  },
 };
 
 export default function RootLayout({
@@ -26,6 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
