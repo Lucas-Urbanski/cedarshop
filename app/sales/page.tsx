@@ -45,6 +45,9 @@ export default function SalesDashboard() {
   const [savingQuote, setSavingQuote] = useState(false);
   const [quoteMessage, setQuoteMessage] = useState("");
   const [savedQuote, setSavedQuote] = useState<SalesQuoteRecord | null>(null);
+  const [quoteCheckout, setQuoteCheckout] = useState<{quoteId: string; url: string;} | null>(null);
+  const [creatingPaymentLink, setCreatingPaymentLink] = useState(false);
+  const [paymentLinkError, setPaymentLinkError] = useState("");
   const inventoryBySku = useMemo(
     () => new Map(inventoryRecords.map((record) => [record.id, record])),
     [inventoryRecords],
@@ -210,6 +213,49 @@ export default function SalesDashboard() {
     }
   }
 
+
+async function createPaymentLink(quoteId: string) {
+  const user = auth.currentUser;
+  const endpoint = process.env.NEXT_PUBLIC_CHECKOUT_URL;
+
+  if (!user || !endpoint) {
+    setPaymentLinkError(
+      "Sign in as Sales Staff and configure the checkout endpoint.",
+    );
+    return;
+  }
+
+  setCreatingPaymentLink(true);
+  setPaymentLinkError("");
+
+  try {
+    const token = await user.getIdToken();
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ quoteId }),
+    });
+
+    if (!response.ok) throw new Error("Could not create a payment link.");
+
+    const { url } = await response.json();
+    if (typeof url !== "string" || !url) {
+      throw new Error("The backend did not return a checkout link.");
+    }
+
+    setQuoteCheckout({ quoteId, url });
+  } catch (error) {
+    setPaymentLinkError(
+      error instanceof Error ? error.message : "Checkout failed.",
+    );
+  } finally {
+    setCreatingPaymentLink(false);
+  }
+}
+
   return (
       <main className="workspace-page flex-1 space-y-7 text-[var(--text-primary)]">
         <div>
@@ -274,7 +320,23 @@ export default function SalesDashboard() {
             <p className="font-semibold">Total: {money(savedQuote.total)}</p>
             {savedQuote.customerEmail && (
               <div className="mt-4">
-                <a href={buildQuoteEmailLink(savedQuote)} className={`inline-block ${primaryButton}`}>Open email draft</a>
+                  <button
+                  type="button"
+                  className={primaryButton}
+                  disabled={creatingPaymentLink || quoteCheckout?.quoteId === savedQuote.id}
+                  onClick={() => createPaymentLink(savedQuote.id)}
+                  >
+                    {creatingPaymentLink
+                    ? "Creating payment link…"
+                    : quoteCheckout?.quoteId === savedQuote.id
+                      ? "Payment link ready"
+                      : "Create payment link"}
+                  </button>
+
+                  {paymentLinkError && <p role="alert">{paymentLinkError}</p>}
+                  
+                <a href={buildQuoteEmailLink(savedQuote, quoteCheckout?.quoteId === savedQuote.id ? quoteCheckout.url : undefined,)} 
+                className={`inline-block ${primaryButton}`}>Open email draft</a>
                 <p className="mt-2 text-sm text-[var(--text-muted)]">Review and send the draft in your email app. This app cannot confirm delivery.</p>
               </div>
             )}
