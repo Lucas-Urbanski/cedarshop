@@ -43,6 +43,8 @@ export default function SalesOrdersPage() {
     "orders",
     pendingFilters,
   );
+  const rejectedFilters = useMemo(() => [where("status", "==", "Quote Rejected")], []);
+  const rejectedOrders = useFirestoreCollection<CustomerOrderRecord>("orders", rejectedFilters);
   const customers = useFirestoreCollection<SalesCustomerProfile>("users");
   const products = useFirestoreCollection<ProductRecord>("products");
   const [selectedOrder, setSelectedOrder] =
@@ -144,6 +146,7 @@ export default function SalesOrdersPage() {
         // Pricing promises stock to the customer, so reserve it here; the
         // driver's delivery then draws the pieces down.
         const { sku, quantity, unit } = snapshot.data();
+        let reservedQuantity = 0;
         if (
           typeof sku === "string" &&
           sku &&
@@ -167,6 +170,7 @@ export default function SalesOrdersPage() {
             }
 
             transaction.update(stockRef, { reserved: reserved + quantity });
+            reservedQuantity = quantity;
           }
         }
 
@@ -176,7 +180,8 @@ export default function SalesOrdersPage() {
           tax: safeTax,
           taxRate: GST_RATE,
           total: safeTotal,
-          status: "In Progress",
+          status: "Awaiting Approval",
+          reservedQuantity,
           pricedAt: now,
           pricedBy: user.uid,
         });
@@ -194,14 +199,14 @@ export default function SalesOrdersPage() {
           `GST (5%): ${money(safeTax)}`,
           `Total: ${money(safeTotal)}`,
           "",
-          "Please sign in to review your order. Contact Cedar Shop to arrange payment.",
+          "Please sign in to review and accept or reject your quote.",
         ].join("\n");
         setEmailDraft(
           `mailto:${encodeURIComponent(customerEmail)}?subject=${encodeURIComponent(`Cedar Shop order ${displayOrderId(selectedOrder.id)}`)}&body=${encodeURIComponent(body)}`,
         );
       }
 
-      setMessage(`Order ${displayOrderId(selectedOrder.id)} was priced and staged.`);
+      setMessage(`Order ${displayOrderId(selectedOrder.id)} was priced and is awaiting customer approval.`);
       setSelectedOrder(null);
     } catch (caughtError: unknown) {
       console.error("Could not price customer order.", caughtError);
@@ -458,7 +463,7 @@ export default function SalesOrdersPage() {
                       className="rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110"
                       onClick={() => openPricing(order)}
                     >
-                      Price & stage
+                      Price quote
                     </button>
                   </td>
                 </tr>
@@ -476,6 +481,13 @@ export default function SalesOrdersPage() {
             No customer orders are awaiting pricing.
           </p>
         )}
+      </section>
+
+      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <h2 className="font-semibold">Rejected quotes</h2>
+        {rejectedOrders.error && <p role="alert">{rejectedOrders.error}</p>}
+        {!rejectedOrders.loading && rejectedOrders.items.length === 0 && <p className="mt-2 text-sm">No rejected quotes.</p>}
+        {rejectedOrders.items.map((order) => <p key={order.id} className="mt-3 text-sm"><strong>{displayOrderId(order.id)}</strong> — {order.items}: {order.quoteRejectionReason || "No reason provided"}</p>)}
       </section>
 
       {selectedOrder && (
@@ -553,7 +565,7 @@ export default function SalesOrdersPage() {
                 disabled={saving}
                 className="rounded-lg bg-[var(--accent-strong)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {saving ? "Saving…" : "Price & stage"}
+                {saving ? "Saving…" : "Price quote"}
               </button>
             </div>
           </form>

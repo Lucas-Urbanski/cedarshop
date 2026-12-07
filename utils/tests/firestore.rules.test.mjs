@@ -32,6 +32,59 @@ beforeEach(async () => {
 
 after(async () => { await environment?.cleanup(); });
 
+test("quote approval gates processing and rejection releases reserved stock", async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "orders", "quote"), { customerUid: "customer", status: "Pending", quantity: 3, sku: "CED-001" });
+    // Existing inventory can contain legacy fields that are not accepted for new stock.
+    await setDoc(doc(db, "inventory", "CED-001"), { name: "Cedar", location: "Warehouse", quantity: 10, reserved: 3, legacyField: true });
+  });
+  const order = doc(user("sales"), "orders", "quote");
+  const pricing = { subtotal: 30, discount: 0, tax: 1.5, taxRate: 0.05, total: 31.5, pricedAt: "2026-12-06", pricedBy: "sales", reservedQuantity: 3 };
+  await assertFails(updateDoc(order, { ...pricing, status: "In Progress" }));
+  await assertSucceeds(updateDoc(order, { ...pricing, status: "Awaiting Approval" }));
+  const customer = user("customer");
+  const customerOrder = doc(customer, "orders", "quote");
+  await assertFails(updateDoc(customerOrder, { status: "In Progress", paymentMode: "demo", demoPaymentAt: "2026-12-06" }));
+  await assertFails(updateDoc(customerOrder, { status: "Quote Rejected", quoteRespondedAt: "2026-12-06", quoteRejectionReason: "Too expensive" }));
+  await assertFails(updateDoc(customerOrder, { status: "Quote Rejected", quoteRespondedAt: "2026-12-06", quoteRejectionReason: "" }));
+  await assertFails(runTransaction(customer, async (tx) => {
+    const stock = doc(customer, "inventory", "CED-001");
+    tx.update(stock, { reserved: 0, quantity: 999, lastQuoteRejectionOrderId: "quote" });
+    tx.update(customerOrder, { status: "Quote Rejected", quoteRespondedAt: "2026-12-06", quoteRejectionReason: "Too expensive" });
+  }));
+  await assertSucceeds(runTransaction(customer, async (tx) => {
+    const stock = doc(customer, "inventory", "CED-001");
+    const snapshot = await tx.get(stock);
+    tx.update(stock, { reserved: snapshot.data().reserved - 3, lastQuoteRejectionOrderId: "quote" });
+    tx.update(customerOrder, { status: "Quote Rejected", quoteRespondedAt: "2026-12-06", quoteRejectionReason: "Too expensive" });
+  }));
+  await assertFails(updateDoc(customerOrder, { status: "Awaiting Demo Payment", quoteRespondedAt: "2026-12-06" }));
+});
+
+test("only the customer can accept and simulate payment", async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "orders", "quote"), { customerUid: "customer", status: "Awaiting Approval", quantity: 1, reservedQuantity: 0 });
+  });
+  const ref = doc(user("customer"), "orders", "quote");
+  await assertFails(updateDoc(doc(user("admin"), "orders", "quote"), { status: "In Progress" }));
+  await assertFails(updateDoc(doc(user("sales"), "orders", "quote"), { status: "Awaiting Demo Payment", quoteRespondedAt: "2026-12-06" }));
+  await assertSucceeds(updateDoc(ref, { status: "Awaiting Demo Payment", quoteRespondedAt: "2026-12-06" }));
+  await assertFails(updateDoc(ref, { status: "In Progress", paymentMode: "paid", demoPaymentAt: "2026-12-06" }));
+  await assertSucceeds(updateDoc(ref, { status: "In Progress", paymentMode: "demo", demoPaymentAt: "2026-12-06" }));
+});
+
+test("an administrator can price an order for customer approval", async () => {
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "orders", "admin-priced"), { customerUid: "customer", status: "Pending", quantity: 3, sku: "CED-001" });
+  });
+  await assertSucceeds(updateDoc(doc(user("admin"), "orders", "admin-priced"), {
+    subtotal: 30, discount: 0, tax: 1.5, taxRate: 0.05, total: 31.5,
+    status: "Awaiting Approval", reservedQuantity: 0,
+    pricedAt: "2026-12-06", pricedBy: "admin",
+  }));
+});
+
 function record(createdBy = "floor") {
   const inputs = { measuredWeight: 500, moistureContent: 25, targetMoistureContent: 12 };
   return {

@@ -348,6 +348,9 @@ export interface InstallPromptOutcome {
 
 export type OrderStatus =
   | "Pending"
+  | "Awaiting Approval"
+  | "Awaiting Demo Payment"
+  | "Quote Rejected"
   | "In Progress"
   | "Ready"
   | "Delivered"
@@ -579,6 +582,9 @@ export interface CustomerOrderRecord extends Order {
   notes: string;
   createdAt: string;
   deliveryId?: string;
+  reservedQuantity?: number;
+  quoteRejectionReason?: string;
+  paymentMode?: "demo";
   /** Catalogue product the request is for, when one was chosen. */
   sku?: string;
 }

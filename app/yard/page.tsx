@@ -77,7 +77,7 @@ export default function InventoryPage() {
   const { items: products, error: productsError } =
     useFirestoreCollection<ProductRecord>("products");
 
-  // Sales pricing moves an order to "In Progress"; the yard builds it here and
+  // Demo payment moves an order to "In Progress"; the yard builds it here and
   // marks it "Ready" so an administrator can schedule a driver.
   const workOrderFilters = useMemo(
     () => [where("status", "in", ["In Progress", "Ready"])],
@@ -311,6 +311,7 @@ export default function InventoryPage() {
                   <span>
                     <small>Work order</small>
                     <strong>{displayOrderId(order.id)}</strong>
+                    {order.paymentMode === "demo" && <small>Demo payment — no charge</small>}
                   </span>
                 </div>
                 <YardBadge tone="amber">To build</YardBadge>
@@ -369,6 +370,7 @@ export default function InventoryPage() {
                   <span>
                     <small>Work order</small>
                     <strong>{displayOrderId(order.id)}</strong>
+                    {order.paymentMode === "demo" && <small>Demo payment — no charge</small>}
                   </span>
                 </div>
                 <YardBadge tone="green">Ready</YardBadge>

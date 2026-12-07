@@ -8,6 +8,8 @@ import useFirestoreCollection from "@/hooks/useFirestoreCollection";
 import type { CustomerOrderRecord } from "@/utils/types/types";
 import { auth, db } from "@/utils/firebase";
 import SearchField from "@/components/SearchField";
+import QuoteResponseActions from "@/components/customer/QuoteResponseActions";
+import { nextQuoteStatus, type QuoteAction } from "@/utils/orderQuoteWorkflow";
 
 // Firestore stores order dates as calendar dates ("2026-11-19"). `new Date()`
 // reads a date-only string as UTC midnight, which shows the previous day west
@@ -172,6 +174,47 @@ export default function OrdersPage() {
     }
   }
 
+  async function respondToQuote(action: QuoteAction, reason = "") {
+    if (!selectedOrder || saving) return;
+    if (action === "simulate-payment" && !window.confirm("This is a demo: no money will be charged. Release this order for processing?")) return;
+    setSaving(true);
+    try {
+      await runTransaction(db, async (transaction) => {
+        const orderRef = doc(db, "orders", selectedOrder.id);
+        const snapshot = await transaction.get(orderRef);
+        if (!snapshot.exists()) throw new Error("This order no longer exists.");
+        const order = snapshot.data();
+        if (order.customerUid !== userId) throw new Error("This order does not belong to your account.");
+        const status = nextQuoteStatus(order.status, action, reason);
+        const now = new Date().toISOString();
+        if (action === "reject") {
+          const reserved = order.reservedQuantity ?? 0;
+          if (reserved > 0) {
+            const stockRef = doc(db, "inventory", order.sku);
+            const stock = await transaction.get(stockRef);
+            if (!stock.exists() || !Number.isSafeInteger(stock.data().reserved) || stock.data().reserved < reserved) {
+              throw new Error("The stock reservation could not be released. Please contact Cedar Shop.");
+            }
+            transaction.update(stockRef, { reserved: stock.data().reserved - reserved, lastQuoteRejectionOrderId: selectedOrder.id });
+          }
+          transaction.update(orderRef, { status, quoteRespondedAt: now, quoteRejectionReason: reason.trim() });
+        } else if (action === "accept") {
+          transaction.update(orderRef, { status, quoteRespondedAt: now });
+        } else {
+          transaction.update(orderRef, { status, paymentMode: "demo", demoPaymentAt: now });
+        }
+      });
+      setSelectedOrder(null);
+      setMessage(action === "reject" ? "Quote rejected and request closed." : action === "accept" ? "Quote accepted. Open the order to simulate payment." : "Demo payment recorded; no money was charged. The order is ready for processing.");
+    } catch (error) {
+      console.error("Could not update quote response.", error);
+      setMessage(error instanceof Error ? error.message : "Could not update this quote. Please try again.");
+      setSelectedOrder(null);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[var(--surface-muted)] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
@@ -243,6 +286,9 @@ export default function OrdersPage() {
             >
               <option value="All">All statuses</option>
               <option value="Pending">Pending</option>
+              <option value="Awaiting Approval">Awaiting Approval</option>
+              <option value="Awaiting Demo Payment">Awaiting Demo Payment</option>
+              <option value="Quote Rejected">Quote Rejected</option>
               <option value="In Progress">In Progress</option>
               <option value="Ready">Ready for delivery</option>
               <option value="Delivered">Delivered</option>
@@ -407,7 +453,11 @@ export default function OrdersPage() {
                 <p>
                   <strong>Status:</strong> {selectedOrder.status}
                 </p>
+                {selectedOrder.quoteRejectionReason && <p><strong>Rejection reason:</strong> {selectedOrder.quoteRejectionReason}</p>}
+                {selectedOrder.paymentMode === "demo" && <p><strong>Payment:</strong> Demo only — no money charged.</p>}
               </div>
+
+              <QuoteResponseActions status={selectedOrder.status} saving={saving} onAccept={() => respondToQuote("accept")} onReject={(reason) => respondToQuote("reject", reason)} onSimulatePayment={() => respondToQuote("simulate-payment")} />
 
               <div className="mt-6 flex flex-wrap justify-end gap-3">
                 {selectedOrder.status === "Pending" && !selectedOrder.deliveryId && (
