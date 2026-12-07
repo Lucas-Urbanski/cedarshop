@@ -21,9 +21,12 @@
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
+  background: transparent;
   color: var(--text-secondary);
+  font: inherit;
   font-size: 0.8rem;
   font-weight: 600;
+  cursor: pointer;
   transition:
     background-color 160ms ease,
     border-color 160ms ease,

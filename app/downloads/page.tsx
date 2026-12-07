@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Check,
@@ -47,6 +47,7 @@ function subscribeToInstalledState(listener: () => void) {
 }
 
 export default function DownloadPage() {
+  const router = useRouter();
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
   const [installError, setInstallError] = useState("");
@@ -97,9 +98,13 @@ export default function DownloadPage() {
     <main className="download-page">
       <header className="download-heading">
         <h1>Take Cedar Shop with you</h1>
-        <Link href="/" className="download-back-button">
+        <button
+          type="button"
+          className="download-back-button"
+          onClick={() => router.back()}
+        >
           Back
-        </Link>
+        </button>
       </header>
 
       <div className="download-options">
