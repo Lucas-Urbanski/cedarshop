@@ -348,6 +348,9 @@ export interface InstallPromptOutcome {
 
 export type OrderStatus =
   | "Pending"
+  | "Awaiting Approval"
+  | "Awaiting Demo Payment"
+  | "Quote Rejected"
   | "In Progress"
   | "Ready"
   | "Delivered"
