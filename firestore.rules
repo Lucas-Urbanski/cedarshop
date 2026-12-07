@@ -1,73 +1,293 @@
 rules_version = '2';
 
+// The Cedar Shop Lumber Management System — Firestore rules.
+// Data collections are explicitly matched below; all others are denied.
+// Any collection without a match block below is denied by default.
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // =========================================================================
+    // 1. AUTHENTICATION & ROLE HELPERS
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // A session only counts once the email address is verified.
     function signedIn() {
-      return request.auth != null
+      return isAuthenticated()
         && request.auth.token.email_verified == true;
     }
 
-    function hasRole(role) {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && (
-          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role
-          || (role == 'administrator'
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Administrator')
-          || (role == 'floorstaff'
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'FloorStaff')
-          || (role == 'salesstaff'
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'SalesStaff')
-          || (role == 'driver'
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Driver')
-          || (role == 'customer'
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Customer')
-        );
+    function profilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function profileExists() {
+      return signedIn() && exists(profilePath());
+    }
+
+    // Roles are stored lowercase by the app; capitalised values are kept for
+    // backwards compatibility with earlier accounts.
+    function hasRole(role, legacyRole) {
+      return profileExists()
+        && get(profilePath()).data.role in [role, legacyRole]
+        && (!get(profilePath()).data.keys().hasAny(['authorized'])
+          || get(profilePath()).data.authorized == true);
     }
 
     function isAdmin() {
-      return hasRole('administrator');
+      return hasRole('administrator', 'Administrator');
     }
 
     function isFloorStaff() {
-      return hasRole('floorstaff');
+      return hasRole('floorstaff', 'FloorStaff');
     }
 
     function isSalesStaff() {
-      return hasRole('salesstaff');
+      return hasRole('salesstaff', 'SalesStaff');
     }
 
     function isDriver() {
-      return hasRole('driver');
+      return hasRole('driver', 'Driver');
     }
 
     function isCustomer() {
-      return hasRole('customer');
+      return hasRole('customer', 'Customer');
+    }
+
+    function customerOwns() {
+      return isCustomer() && resource.data.customerUid == request.auth.uid;
     }
 
     function isYardStaff() {
       return isAdmin() || isFloorStaff();
     }
 
-    match /users/{userId} {
-      allow get: if signedIn() && request.auth.uid == userId;
-      allow list: if false;
+    // =========================================================================
+    // 2. SHARED FIELD & VALIDATION HELPERS
+    // =========================================================================
 
-      allow create: if request.auth != null
-        && request.auth.uid == userId
-        && request.resource.data.keys().hasAll([
-          'uid',
-          'email',
-          'fullName',
-          'role',
-          'createdAt',
-          'shippingAddress'
+    function changesOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function wholeNumber(value, minimum, maximum) {
+      return value is int && value >= minimum && value <= maximum;
+    }
+
+    function isText(value, maximumLength) {
+      return value is string && value.size() <= maximumLength;
+    }
+
+    function isFilledText(value, maximumLength) {
+      return isText(value, maximumLength) && value.size() > 0;
+    }
+
+    function isMoney(value) {
+      return value is number && value >= 0 && value <= 100000000;
+    }
+
+    function isValidSku(sku) {
+      return sku is string && sku.matches('^[A-Z0-9_-]{3,40}$');
+    }
+
+    // Vendor codes are generated lowercase (ven-…) and are not product SKUs.
+    function isValidVendorCode(code) {
+      return code is string && code.matches('^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$');
+    }
+
+    function optionalText(data, field, maximumLength) {
+      return !data.keys().hasAny([field])
+        || isText(data[field], maximumLength);
+    }
+
+    function optionalNonNegativeNumber(data, field) {
+      return !data.keys().hasAny([field])
+        || (data[field] is number
+          && data[field] >= 0
+          && data[field] <= 100000000);
+    }
+
+    function shippingAddressIsValid(data) {
+      return !data.keys().hasAny(['shippingAddress'])
+        || (data.shippingAddress is map
+          && data.shippingAddress.keys().hasOnly([
+            'street',
+            'city',
+            'province',
+            'postalCode'
+          ])
+          && optionalText(data.shippingAddress, 'street', 200)
+          && optionalText(data.shippingAddress, 'city', 100)
+          && optionalText(data.shippingAddress, 'province', 100)
+          && optionalText(data.shippingAddress, 'postalCode', 20));
+    }
+
+    function productIsValid(sku) {
+      let data = request.resource.data;
+
+      return isValidSku(sku)
+        && data.keys().hasAll(['name', 'price'])
+        && data.keys().hasOnly([
+          'sku',
+          'name',
+          'price',
+          'species',
+          'dimensions',
+          'unit',
+          'grade',
+          'vendorCode',
+          'active',
+          'targetMoistureContent',
+          'isDemo'
         ])
+        && (!data.keys().hasAny(['sku']) || data.sku == sku)
+        && isFilledText(data.name, 120)
+        && isMoney(data.price)
+        && optionalText(data, 'species', 80)
+        && optionalText(data, 'dimensions', 80)
+        && optionalText(data, 'unit', 40)
+        && optionalText(data, 'grade', 80)
+        && optionalText(data, 'vendorCode', 80)
+        && (!data.keys().hasAny(['active']) || data.active is bool)
+        && optionalNonNegativeNumber(data, 'targetMoistureContent')
+        && (!data.keys().hasAny(['isDemo']) || data.isDemo is bool);
+    }
+
+    function stockShapeIsValid(sku) {
+      let data = request.resource.data;
+
+      return isValidSku(sku)
+        && data.keys().hasAll(['name', 'location', 'quantity'])
+        && data.keys().hasOnly([
+          'sku',
+          'name',
+          'dimensions',
+          'location',
+          'bay',
+          'quantity',
+          'minimum',
+          'species',
+          'grade',
+          'unit',
+          'vendorCode',
+          'weightPerUnitLbs',
+          'dryWeightLbs',
+          'dryWeightPerUnitLbs',
+          'moisturePercent',
+          'isGreenStock',
+          'active',
+          'lastDeliveryId'
+        ])
+        && (!data.keys().hasAny(['sku']) || data.sku == sku)
+        && isFilledText(data.name, 120)
+        && optionalText(data, 'dimensions', 80)
+        && optionalText(data, 'bay', 24)
+        && data.location in ['Outdoor yard', 'Warehouse', 'Kiln']
+        && wholeNumber(data.quantity, 0, 1000000)
+        && (!data.keys().hasAny(['minimum'])
+          || wholeNumber(data.minimum, 0, 1000000))
+        && optionalText(data, 'species', 80)
+        && optionalText(data, 'grade', 80)
+        && optionalText(data, 'unit', 40)
+        && optionalText(data, 'vendorCode', 80)
+        && optionalNonNegativeNumber(data, 'weightPerUnitLbs')
+        && optionalNonNegativeNumber(data, 'dryWeightLbs')
+        && optionalNonNegativeNumber(data, 'dryWeightPerUnitLbs')
+        && optionalNonNegativeNumber(data, 'moisturePercent')
+        && (!data.keys().hasAny(['dryWeightPerUnitLbs', 'moisturePercent'])
+          || (data.keys().hasAll(['dryWeightPerUnitLbs', 'moisturePercent'])
+            && data.dryWeightPerUnitLbs > 0))
+        && (!data.keys().hasAny(['isGreenStock']) || data.isGreenStock is bool)
+        && (!data.keys().hasAny(['active']) || data.active is bool)
+        && optionalText(data, 'lastDeliveryId', 128);
+    }
+
+    function lossReportIsValid() {
+      let data = request.resource.data;
+
+      return data.keys().hasAll([
+          'stockId',
+          'quantity',
+          'reason',
+          'notes',
+          'photo',
+          'created',
+          'status',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'stockId',
+          'quantity',
+          'reason',
+          'notes',
+          'photo',
+          'created',
+          'status',
+          'createdBy',
+          'reviewedBy',
+          'reviewedAt'
+        ])
+        && isValidSku(data.stockId)
+        && wholeNumber(data.quantity, 1, 1000000)
+        && data.reason in ['Yard damage', 'Transport damage', 'Other']
+        && isText(data.notes, 600)
+        && isText(data.photo, 500000)
+        && isFilledText(data.created, 40)
+        && data.status in ['Pending review', 'Approved', 'Rejected']
+        && isFilledText(data.createdBy, 128)
+        && (!data.keys().hasAny(['reviewedBy', 'reviewedAt'])
+          || (data.keys().hasAll(['reviewedBy', 'reviewedAt'])
+            && isFilledText(data.reviewedBy, 128)
+            && data.reviewedAt is timestamp));
+    }
+
+    // =========================================================================
+    // 3. USERS (AUTH, AUTHORIZATION & PAYMENT CREDENTIALS)
+    // =========================================================================
+
+    match /users/{userId} {
+      function paymentCredentialsValid() {
+        let data = request.resource.data;
+
+        return !data.keys().hasAny(['paymentCredentials'])
+          || (data.paymentCredentials is map
+            && data.paymentCredentials.keys().hasOnly([
+              'provider',
+              'customerId',
+              'defaultPaymentMethodId',
+              'last4',
+              'brand'
+            ])
+            && (!data.paymentCredentials.keys().hasAny(['provider'])
+              || data.paymentCredentials.provider in ['stripe', 'square'])
+            && (!data.paymentCredentials.keys().hasAny(['customerId'])
+              || isText(data.paymentCredentials.customerId, 120))
+            && (!data.paymentCredentials.keys().hasAny(['defaultPaymentMethodId'])
+              || isText(data.paymentCredentials.defaultPaymentMethodId, 120))
+            && (!data.paymentCredentials.keys().hasAny(['last4'])
+              || isText(data.paymentCredentials.last4, 4))
+            && (!data.paymentCredentials.keys().hasAny(['brand'])
+              || isText(data.paymentCredentials.brand, 40)));
+      }
+
+      allow get: if isAuthenticated()
+        && (request.auth.uid == userId || isAdmin());
+
+      allow list: if isAdmin() || isSalesStaff();
+
+      allow create: if isAuthenticated()
+        && request.auth.uid == userId
         && request.resource.data.keys().hasOnly([
           'uid',
           'email',
           'fullName',
           'role',
+          'authorized',
+          'paymentCredentials',
           'createdAt',
           'shippingAddress',
           'phone',
@@ -75,74 +295,72 @@ service cloud.firestore {
         ])
         && request.resource.data.uid == userId
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.fullName is string
+        && isFilledText(request.resource.data.fullName, 120)
         && request.resource.data.role == 'customer'
+        && (!request.resource.data.keys().hasAny(['authorized'])
+          || request.resource.data.authorized == false)
         && request.resource.data.createdAt is timestamp
-        && request.resource.data.shippingAddress is map
-        && request.resource.data.shippingAddress.keys().hasAll([
-          'street',
-          'city',
-          'postalCode'
-        ])
-        && request.resource.data.shippingAddress.keys().hasOnly([
-          'street',
-          'city',
-          'postalCode',
-          'province'
-        ])
-        && request.resource.data.shippingAddress.street is string
-        && request.resource.data.shippingAddress.city is string
-        && request.resource.data.shippingAddress.postalCode is string
-        && (!request.resource.data.shippingAddress.keys().hasAny(['province'])
-          || request.resource.data.shippingAddress.province is string)
-        && (!request.resource.data.keys().hasAny(['phone'])
-          || request.resource.data.phone is string)
-        && (!request.resource.data.keys().hasAny(['company'])
-          || request.resource.data.company is string);
+        && paymentCredentialsValid()
+        && shippingAddressIsValid(request.resource.data)
+        && optionalText(request.resource.data, 'phone', 40)
+        && optionalText(request.resource.data, 'company', 200);
 
-      allow update: if signedIn()
-        && request.auth.uid == userId
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'fullName',
-          'phone',
-          'company',
-          'shippingAddress'
-        ])
-        && request.resource.data.fullName is string
-        && request.resource.data.phone is string
-        && request.resource.data.company is string
-        && request.resource.data.shippingAddress is map
-        && request.resource.data.shippingAddress.keys().hasAll([
-          'street',
-          'city',
-          'postalCode',
-          'province'
-        ])
-        && request.resource.data.shippingAddress.keys().hasOnly([
-          'street',
-          'city',
-          'postalCode',
-          'province'
-        ])
-        && request.resource.data.shippingAddress.street is string
-        && request.resource.data.shippingAddress.city is string
-        && request.resource.data.shippingAddress.postalCode is string
-        && request.resource.data.shippingAddress.province is string;
+      allow update: if (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.role == resource.data.role
+          && (!resource.data.keys().hasAny(['authorized'])
+            || request.resource.data.authorized == resource.data.authorized)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && changesOnly([
+            'fullName',
+            'paymentCredentials',
+            'phone',
+            'company',
+            'shippingAddress'
+          ])
+          && isFilledText(request.resource.data.fullName, 120)
+          && paymentCredentialsValid()
+          && shippingAddressIsValid(request.resource.data)
+          && optionalText(request.resource.data, 'phone', 40)
+          && optionalText(request.resource.data, 'company', 200))
+        || (isAdmin()
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.role in [
+            'customer',
+            'driver',
+            'floorstaff',
+            'salesstaff',
+            'administrator'
+          ]
+          && request.resource.data.authorized is bool
+          && changesOnly(['fullName', 'role', 'authorized', 'paymentCredentials'])
+          && isFilledText(request.resource.data.fullName, 120)
+          && paymentCredentialsValid());
 
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
+    // =========================================================================
+    // 4. PRODUCTS & INVENTORY (CATALOG & GENERATED SKUS)
+    // =========================================================================
+
     match /products/{sku} {
-      allow read: if true;
-      allow create, update: if isAdmin()
-        && request.resource.data.keys().hasAll(['name', 'price'])
-        && request.resource.data.name is string
-        && request.resource.data.price is number
-        && request.resource.data.price >= 0;
+      allow get, list: if true;
+
+      allow create: if productIsValid(sku)
+        && (isAdmin()
+          || (isFloorStaff()
+            && request.resource.data.keys().hasOnly(['name', 'price'])));
+
+      allow update: if productIsValid(sku)
+        && (isAdmin()
+          || (isFloorStaff()
+            && changesOnly(['name', 'price'])));
+
       allow delete: if isAdmin();
     }
 
@@ -167,103 +385,165 @@ service cloud.firestore {
             || request.resource.data.quantity == 0);
       }
 
-      allow read: if isYardStaff() || isSalesStaff();
-      allow get: if isDriver();
-      allow create: if isAdmin()
-        && request.resource.data.keys().hasAll([
-          'name',
-          'dimensions',
-          'location',
-          'bay',
-          'quantity',
-          'minimum'
-        ])
-        && request.resource.data.quantity is int
-        && request.resource.data.quantity >= 0;
+      allow get, list: if signedIn();
+
+      allow create: if (isYardStaff() || isSalesStaff())
+        && stockShapeIsValid(sku);
+
       allow update: if isAdmin()
-        || (isFloorStaff()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        || ((isFloorStaff() || isSalesStaff())
+          && changesOnly([
             'quantity',
-            'bay',
-            'location'
+            'location',
+            'name',
+            'dryWeightPerUnitLbs',
+            'moisturePercent'
           ])
-          && request.resource.data.quantity is int
-          && request.resource.data.quantity >= 0
-          && request.resource.data.bay is string
-          && request.resource.data.location in [
-            'Outdoor yard',
-            'Warehouse',
-            'Kiln'
-          ])
+          && stockShapeIsValid(sku))
         || (isDriver()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'quantity',
-            'lastDeliveryId'
-          ])
-          && request.resource.data.lastDeliveryId is string
-          && request.resource.data.quantity is int
+          && changesOnly(['quantity', 'lastDeliveryId'])
+          && isFilledText(request.resource.data.lastDeliveryId, 128)
+          && wholeNumber(request.resource.data.quantity, 0, 1000000)
           && deliveryDeductsStock());
+
       allow delete: if isAdmin();
     }
 
     match /productCosts/{sku} {
-      allow read, write: if isAdmin();
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isMoney(request.resource.data.cost)
+        && request.resource.data.keys().hasOnly(['cost']);
+      allow delete: if isAdmin();
+    }
+
+    // Informational estimates only; authoritative business values require a trusted backend.
+    match /weightCalculations/{calculationId} {
+      function finiteNonNegative(value) {
+        return value is number && value >= 0 && value - value == 0;
+      }
+
+      function validCalculation() {
+        let data = request.resource.data;
+        let product = /databases/$(database)/documents/products/$(data.productId);
+        return data.keys().hasAll([
+            'productId', 'measuredWeight', 'moistureContent', 'targetMoistureContent',
+            'dryWeight', 'waterWeight', 'adjustedWeight', 'weightUnit',
+            'inputSource', 'formulaVersion', 'createdBy', 'createdAt'
+          ])
+          && data.keys().hasOnly([
+            'productId', 'bundleId', 'measuredWeight', 'moistureContent',
+            'targetMoistureContent', 'dryWeight', 'waterWeight', 'adjustedWeight',
+            'weightUnit', 'inputSource', 'formulaVersion', 'createdBy', 'createdAt'
+          ])
+          && isValidSku(data.productId)
+          && (!data.keys().hasAny(['bundleId']) || isFilledText(data.bundleId, 128))
+          && finiteNonNegative(data.measuredWeight) && data.measuredWeight > 0
+          && finiteNonNegative(data.moistureContent)
+          && finiteNonNegative(data.targetMoistureContent)
+          && finiteNonNegative(data.dryWeight)
+          && finiteNonNegative(data.waterWeight)
+          && finiteNonNegative(data.adjustedWeight)
+          && data.weightUnit in ['kg', 'lb']
+          && data.inputSource == 'manual'
+          && data.formulaVersion == 'dry-basis-v1'
+          && data.createdBy == request.auth.uid
+          && data.createdAt == request.time
+          && exists(product)
+          && get(product).data.targetMoistureContent == data.targetMoistureContent;
+      }
+
+      allow get, list: if isYardStaff();
+      allow create: if isYardStaff() && validCalculation();
+      allow update, delete: if false;
     }
 
     match /yardWorkOrders/{workOrderId} {
-      allow read: if isYardStaff();
+      allow get, list: if isYardStaff();
       allow create: if isYardStaff()
         && request.resource.data.createdBy == request.auth.uid
-        && (request.resource.data.status == 'Queued'
-          || (isAdmin() && request.resource.data.status in [
-            'In progress',
-            'Completed'
-          ]))
+        && request.resource.data.status == 'Queued'
         && request.resource.data.quantity is int
         && request.resource.data.quantity > 0;
       allow update: if isAdmin()
         || (isFloorStaff()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status',
-            'updatedAt'
-          ])
-          && request.resource.data.status in [
-            'Queued',
-            'In progress',
-            'Completed'
-          ]);
+          && changesOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['Queued', 'In progress', 'Completed']);
       allow delete: if isAdmin();
     }
 
     match /yardLossReports/{reportId} {
-      allow read: if isYardStaff();
+      allow get, list: if isYardStaff();
       allow create: if isYardStaff()
+        && lossReportIsValid()
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.status == 'Pending review'
-        && request.resource.data.quantity is int
-        && request.resource.data.quantity > 0
-        && request.resource.data.notes is string
-        && request.resource.data.photo is string
-        && request.resource.data.photo.size() <= 400000;
+        && !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt']);
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status',
-          'reviewedBy',
-          'reviewedAt'
-        ])
+        && resource.data.status == 'Pending review'
+        && lossReportIsValid()
+        && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.status in ['Approved', 'Rejected']
-        && request.resource.data.reviewedBy == request.auth.uid;
+        && request.resource.data.reviewedBy == request.auth.uid
+        && changesOnly(['status', 'reviewedBy', 'reviewedAt']);
       allow delete: if isAdmin();
     }
 
     match /yardActivity/{activityId} {
-      allow read: if isYardStaff();
+      allow get, list: if isYardStaff();
       allow create: if isYardStaff()
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.text is string
-        && request.resource.data.at is string;
+        && request.resource.data.keys().hasOnly(['text', 'at', 'createdBy'])
+        && isFilledText(request.resource.data.text, 600)
+        && isFilledText(request.resource.data.at, 40)
+        && request.resource.data.createdBy == request.auth.uid;
       allow update, delete: if false;
     }
+
+    // =========================================================================
+    // 5. VENDORS (WOOD SUPPLIERS)
+    // =========================================================================
+
+    match /vendors/{vendorId} {
+      function vendorIsValid() {
+        let data = request.resource.data;
+
+        return isValidVendorCode(vendorId)
+          && data.keys().hasAll(['code', 'name'])
+          && data.keys().hasOnly([
+            'code',
+            'name',
+            'contactName',
+            'email',
+            'phone',
+            'address',
+            'city',
+            'province',
+            'postalCode',
+            'terms',
+            'leadTimeDays'
+          ])
+          && data.code == vendorId
+          && isFilledText(data.name, 200)
+          && optionalText(data, 'contactName', 120)
+          && optionalText(data, 'email', 200)
+          && optionalText(data, 'phone', 40)
+          && optionalText(data, 'address', 200)
+          && optionalText(data, 'city', 100)
+          && optionalText(data, 'province', 100)
+          && optionalText(data, 'postalCode', 20)
+          && optionalText(data, 'terms', 120)
+          && (!data.keys().hasAny(['leadTimeDays'])
+            || wholeNumber(data.leadTimeDays, 0, 3650));
+      }
+
+      allow get, list: if isAdmin() || isSalesStaff() || isFloorStaff();
+      allow create, update: if isAdmin() && vendorIsValid();
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 6. ORDERS & DELIVERIES (PENDING QUEUES)
+    // =========================================================================
 
     match /orders/{orderId} {
       // The delivery an administrator linked to this order, if any.
@@ -272,6 +552,7 @@ service cloud.firestore {
       }
 
       // True when the signed-in driver is assigned to this order's delivery.
+      // Drivers read the order inside the transaction that updates its status.
       function isAssignedDriver() {
         return isDriver()
           && resource.data.get('deliveryId', '') is string
@@ -282,7 +563,7 @@ service cloud.firestore {
 
       allow get, list: if isAdmin()
         || isSalesStaff()
-        || (isCustomer() && resource.data.customerUid == request.auth.uid);
+        || customerOwns();
       allow get: if isAssignedDriver();
       allow create: if isCustomer()
         && request.resource.data.customerUid == request.auth.uid
@@ -292,51 +573,68 @@ service cloud.firestore {
         && request.resource.data.quantity > 0
         && request.resource.data.quantity <= 1000000
         && request.resource.data.items is string
+        && (!request.resource.data.keys().hasAny(['requestType'])
+          || request.resource.data.requestType in ['Order', 'Quote'])
         && request.resource.data.deliveryAddress is string;
       allow update: if isAdmin()
-        || (isCustomer()
-          && resource.data.customerUid == request.auth.uid
+        || (isSalesStaff()
           && resource.data.status == 'Pending'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'items',
-            'quantity',
-            'unit',
-            'status'
+          && request.resource.data.status == 'In Progress'
+          && changesOnly([
+            'subtotal',
+            'tax',
+            'taxRate',
+            'total',
+            'status',
+            'pricedAt',
+            'pricedBy'
           ])
-          && request.resource.data.items is string
-          && request.resource.data.quantity is int
-          && request.resource.data.quantity > 0
-          && request.resource.data.total == resource.data.total
+          && isMoney(request.resource.data.subtotal)
+          && isMoney(request.resource.data.tax)
+          && isMoney(request.resource.data.total)
+          && request.resource.data.taxRate == 0.05
+          && request.resource.data.total
+            == request.resource.data.subtotal + request.resource.data.tax
+          && isFilledText(request.resource.data.pricedAt, 40)
+          && request.resource.data.pricedBy == request.auth.uid)
+        || (customerOwns()
+          && resource.data.status == 'Pending'
+          && !resource.data.keys().hasAny(['deliveryId'])
+          && changesOnly(['items', 'quantity', 'unit', 'status'])
+          && wholeNumber(request.resource.data.quantity, 1, 1000000)
+          && isFilledText(request.resource.data.items, 1000)
+          && isFilledText(request.resource.data.unit, 40)
           && request.resource.data.status in ['Pending', 'Cancelled']);
-      // Status sync: a driver can move the order along with its delivery.
-      // The delivery must reach the same status in the same transaction.
-      allow update: if isAssignedDriver()
-        && resource.data.status in ['Pending', 'In Progress']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status',
-          'updatedAt',
-          'deliveredAt'
-        ])
+      allow update: if isDriver()
+        && resource.data.deliveryId is string
+        && existsAfter(
+          /databases/$(database)/documents/deliveries/$(resource.data.deliveryId)
+        )
+        && getAfter(
+          /databases/$(database)/documents/deliveries/$(resource.data.deliveryId)
+        ).data.orderDocId == orderId
+        && getAfter(
+          /databases/$(database)/documents/deliveries/$(resource.data.deliveryId)
+        ).data.driverUid == request.auth.uid
+        && getAfter(
+          /databases/$(database)/documents/deliveries/$(resource.data.deliveryId)
+        ).data.status
+          == (request.resource.data.status == 'Delivered'
+            ? 'Delivered'
+            : 'In Progress')
+        && changesOnly(['status', 'updatedAt', 'deliveredAt'])
         && request.resource.data.status in ['In Progress', 'Delivered']
-        && getAfter(linkedDeliveryPath()).data.status
-          == request.resource.data.status;
+        && isFilledText(request.resource.data.updatedAt, 40)
+        && ((request.resource.data.status == 'In Progress'
+            && resource.data.status in ['Pending', 'In Progress'])
+          || (request.resource.data.status == 'Delivered'
+            && resource.data.status == 'In Progress'
+            && isFilledText(request.resource.data.deliveredAt, 40)));
       allow delete: if isAdmin();
     }
 
     match /deliveries/{deliveryId} {
-      function isRouteDriver() {
-        return isDriver()
-          && (resource.data.driverUid == request.auth.uid
-            || resource.data.isDemo == true);
-      }
-
-      function optionalString(field, maxLength) {
-        return !request.resource.data.keys().hasAny([field])
-          || (request.resource.data[field] is string
-            && request.resource.data[field].size() <= maxLength);
-      }
-
-      // Live GPS position shared by the driver's device.
+      // Live GPS position shared by the driver's device while In Progress.
       function validLocation(location) {
         return location is map
           && location.keys().hasAll(['lat', 'lng', 'accuracy', 'at'])
@@ -347,8 +645,15 @@ service cloud.firestore {
           && location.lng >= -180 && location.lng <= 180
           && location.accuracy is number
           && location.accuracy >= 0
-          && location.at is string
-          && location.at.size() <= 40;
+          && isFilledText(location.at, 40);
+      }
+
+      // A location may only be stored while the stop is In Progress, so it
+      // must be removed when the stop is delivered.
+      function locationAllowed() {
+        return !request.resource.data.keys().hasAny(['driverLocation'])
+          || (request.resource.data.status == 'In Progress'
+            && validLocation(request.resource.data.driverLocation));
       }
 
       function stockPath() {
@@ -363,7 +668,8 @@ service cloud.firestore {
       // Stock is taken out only when a stop that carries stock becomes
       // Delivered: stockDeducted is recorded once, and the inventory item
       // must be written in the same transaction (unless it no longer exists).
-      function validStockUpdate(after) {
+      function validStockUpdate() {
+        let after = request.resource.data.status;
         return ((after != 'Delivered' || !stopHasStock())
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['stockDeducted']))
           || (after == 'Delivered'
@@ -376,14 +682,57 @@ service cloud.firestore {
                 && request.resource.data.stockDeducted == 0)));
       }
 
-      // Ready -> In Progress -> Delivered. Delivered stops are final and
-      // require a photo and the name of the person who received the load.
-      // A driver location may only be stored while the stop is In Progress,
-      // so it must be removed when the stop is delivered.
-      function validDriverUpdate() {
-        let before = resource.data.status;
-        let after = request.resource.data.status;
-        return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+      allow get, list: if isAdmin()
+        || (isCustomer() && resource.data.customerUid == request.auth.uid)
+        || (isDriver()
+          && (resource.data.driverUid == request.auth.uid
+            || resource.data.isDemo == true));
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'orderId',
+          'orderDocId',
+          'customer',
+          'phone',
+          'address',
+          'city',
+          'scheduledTime',
+          'status',
+          'items',
+          'customerUid',
+          'driverUid',
+          'driverName',
+          'deliveryDate',
+          'itemsSummary',
+          'trackingNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.status == 'Ready'
+        && request.resource.data.orderDocId is string
+        && request.resource.data.customerUid is string
+        && request.resource.data.driverUid is string
+        && request.resource.data.items is list
+        && isFilledText(request.resource.data.orderId, 120)
+        && isFilledText(request.resource.data.customer, 200)
+        && isText(request.resource.data.phone, 40)
+        && isFilledText(request.resource.data.address, 300)
+        && isText(request.resource.data.city, 120)
+        && isFilledText(request.resource.data.scheduledTime, 40)
+        && isFilledText(request.resource.data.driverName, 120)
+        && isFilledText(request.resource.data.deliveryDate, 20)
+        && isFilledText(request.resource.data.itemsSummary, 1000)
+        && isFilledText(request.resource.data.trackingNote, 500)
+        && isFilledText(request.resource.data.createdAt, 40)
+        && isFilledText(request.resource.data.updatedAt, 40)
+        && (!request.resource.data.keys().hasAny(['stockId', 'stockQuantity'])
+          || (isValidSku(request.resource.data.stockId)
+            && wholeNumber(request.resource.data.stockQuantity, 1, 1000000)));
+      allow delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isDriver()
+          && (resource.data.driverUid == request.auth.uid
+            || resource.data.isDemo == true)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'status',
             'updatedAt',
             'startedAt',
@@ -395,39 +744,35 @@ service cloud.firestore {
             'driverLocation',
             'stockDeducted'
           ])
-          && before != 'Delivered'
-          && ((before == 'Ready' && after in ['Ready', 'In Progress'])
-            || (before == 'In Progress' && after in ['In Progress', 'Delivered']))
-          && optionalString('trackingNote', 300)
-          && optionalString('proofNote', 500)
-          && validStockUpdate(after)
-          && (!request.resource.data.keys().hasAny(['driverLocation'])
-            || (after == 'In Progress'
-              && validLocation(request.resource.data.driverLocation)))
-          && (after != 'Delivered'
-            || (request.resource.data.proofPhoto is string
-              && request.resource.data.proofPhoto.matches('^data:image/jpeg;base64,.*')
-              && request.resource.data.proofPhoto.size() <= 400000
-              && request.resource.data.proofReceivedBy is string
-              && request.resource.data.proofReceivedBy.size() > 0
-              && request.resource.data.proofReceivedBy.size() <= 120
-              && request.resource.data.deliveredAt is string));
-      }
-
-      allow get, list: if isAdmin()
-        || (isCustomer() && resource.data.customerUid == request.auth.uid)
-        || isRouteDriver();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin()
-        || (isRouteDriver() && validDriverUpdate());
+          // Location-only updates leave updatedAt alone (seeded demo stops
+          // may not have one).
+          && (changesOnly(['driverLocation'])
+            || isFilledText(request.resource.data.updatedAt, 40))
+          && locationAllowed()
+          && validStockUpdate()
+          && ((resource.data.status == 'In Progress'
+              && request.resource.data.status == 'In Progress'
+              && changesOnly(['driverLocation']))
+            || (resource.data.status == 'Ready'
+              && request.resource.data.status == 'In Progress'
+              && isFilledText(request.resource.data.startedAt, 40)
+              && isText(request.resource.data.trackingNote, 500))
+            || (resource.data.status == 'In Progress'
+              && request.resource.data.status == 'Delivered'
+              && isFilledText(request.resource.data.deliveredAt, 40)
+              && isFilledText(request.resource.data.proofPhoto, 500000)
+              && isFilledText(request.resource.data.proofReceivedBy, 120)
+              && isText(request.resource.data.proofNote, 600)
+              && isText(request.resource.data.trackingNote, 500))));
     }
 
     match /salesQuotes/{quoteId} {
       allow read: if isAdmin()
         || (isSalesStaff() && resource.data.createdBy == request.auth.uid);
-      allow create: if isSalesStaff()
+      allow create: if (isSalesStaff() || isAdmin())
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.customerName is string
+        && optionalText(request.resource.data, 'customerEmail', 200)
         && request.resource.data.items is list
         && request.resource.data.subtotal is number
         && request.resource.data.discountPercent is number
@@ -437,12 +782,49 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    match /system/{documentId} {
-      allow read, write: if isAdmin();
+    match /reports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll([
+          'category',
+          'title',
+          'filename',
+          'headers',
+          'rows',
+          'recordCount',
+          'createdAt',
+          'createdBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'category',
+          'title',
+          'filename',
+          'headers',
+          'rows',
+          'recordCount',
+          'createdAt',
+          'createdBy'
+        ])
+        && request.resource.data.category
+          in ['inventory', 'orders', 'deliveries', 'quotes', 'losses', 'vendors']
+        && isFilledText(request.resource.data.title, 120)
+        && isFilledText(request.resource.data.filename, 120)
+        && request.resource.data.headers is list
+        && request.resource.data.rows is list
+        && wholeNumber(request.resource.data.recordCount, 0, 10000)
+        && request.resource.data.recordCount == request.resource.data.rows.size()
+        && isFilledText(request.resource.data.createdAt, 40)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
     }
 
+    // =========================================================================
+    // 8. DEFAULT DENY
+    // =========================================================================
+
     match /{document=**} {
-      allow read, write: if isAdmin();
+      allow read, write: if false;
     }
   }
 }

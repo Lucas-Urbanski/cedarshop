@@ -5,6 +5,8 @@ export interface ProductRecord {
   id: string;
   name: string;
   price: number;
+  /** Dry-basis moisture percentage; absent until configured by an administrator. */
+  targetMoistureContent?: number;
 }
 
 export interface InventoryRecord extends YardStock {}
@@ -57,6 +59,7 @@ export interface YardLossRecord extends YardLoss {
 export interface SalesQuoteRecord {
   id: string;
   customerName: string;
+  customerEmail?: string;
   createdBy: string;
   createdAt: string;
   items: {

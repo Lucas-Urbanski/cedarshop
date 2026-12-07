@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { SalesProduct, SalesQuoteItem } from "@/types/types";
 import { collection, doc, runTransaction } from "firebase/firestore";
 
 import useFirestoreCollection from "@/hooks/useFirestoreCollection";
-import type { InventoryRecord, ProductRecord } from "@/types/business";
+import type { InventoryRecord, ProductRecord, SalesQuoteRecord } from "@/types/business";
 import { auth, db } from "@/utils/firebase";
+import { buildQuoteEmailLink } from "@/utils/quoteEmail";
 
 const money = (amount: number) =>
   amount.toLocaleString("en-CA", {
@@ -38,8 +39,12 @@ export default function SalesDashboard() {
   const [quoteItems, setQuoteItems] = useState<SalesQuoteItem[]>([]);
   const [discount, setDiscount] = useState(0);
   const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const emailInput = useRef<HTMLInputElement>(null);
   const [savingQuote, setSavingQuote] = useState(false);
   const [quoteMessage, setQuoteMessage] = useState("");
+  const [savedQuote, setSavedQuote] = useState<SalesQuoteRecord | null>(null);
   const inventoryBySku = useMemo(
     () => new Map(inventoryRecords.map((record) => [record.id, record])),
     [inventoryRecords],
@@ -128,9 +133,33 @@ export default function SalesDashboard() {
     const user = auth.currentUser;
     if (!user || quoteItems.length === 0 || !customerName.trim()) return;
 
+    const email = customerEmail.trim();
+    if (email && (!emailInput.current?.validity.valid || email.length > 200)) {
+      setEmailError("Enter a valid email address, or leave this field blank.");
+      emailInput.current?.focus();
+      return;
+    }
+    setEmailError("");
+
     setSavingQuote(true);
     setQuoteMessage("");
     const quoteRef = doc(collection(db, "salesQuotes"));
+    const quoteData = {
+      customerName: customerName.trim(),
+      ...(email ? { customerEmail: email } : {}),
+      createdBy: user.uid,
+      createdAt: new Date().toISOString(),
+      items: quoteItems.map(({ product, quantity }) => ({
+        sku: product.sku,
+        name: product.name,
+        unitPrice: product.price,
+        quantity,
+      })),
+      subtotal,
+      discountPercent: safeDiscount,
+      total,
+    };
+    const saved: SalesQuoteRecord = { id: quoteRef.id, ...quoteData };
     try {
       await runTransaction(db, async (transaction) => {
         const latestRecords = await Promise.all(
@@ -160,25 +189,14 @@ export default function SalesDashboard() {
           }
         });
 
-        transaction.set(quoteRef, {
-          customerName: customerName.trim(),
-          createdBy: user.uid,
-          createdAt: new Date().toISOString(),
-          items: quoteItems.map(({ product, quantity }) => ({
-            sku: product.sku,
-            name: product.name,
-            unitPrice: product.price,
-            quantity,
-          })),
-          subtotal,
-          discountPercent: safeDiscount,
-          total,
-        });
+        transaction.set(quoteRef, quoteData);
       });
 
+      setSavedQuote(saved);
       setQuoteItems([]);
       setDiscount(0);
       setCustomerName("");
+      setCustomerEmail("");
       setQuoteMessage("Quote saved.");
     } catch (error) {
       console.error("Could not save sales quote.", error);
@@ -239,6 +257,29 @@ export default function SalesDashboard() {
             </p>
           </div>
         </section>
+
+        {savedQuote && (
+          <section className={cardClass} aria-label="Saved quote">
+            <h2 className="text-xl font-bold">Saved Quote</h2>
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">Quote ID: {savedQuote.id}</p>
+            <p className="mt-2">Customer: {savedQuote.customerName}</p>
+            <p>Email: {savedQuote.customerEmail || "Not provided"}</p>
+            <ul className="my-3 space-y-1 text-sm">
+              {savedQuote.items.map((item) => (
+                <li key={item.sku}>{item.name} ({item.sku}) — {item.quantity} × {money(item.unitPrice)}</li>
+              ))}
+            </ul>
+            <p>Subtotal: {money(savedQuote.subtotal)}</p>
+            <p>Discount: {savedQuote.discountPercent}%</p>
+            <p className="font-semibold">Total: {money(savedQuote.total)}</p>
+            {savedQuote.customerEmail && (
+              <div className="mt-4">
+                <a href={buildQuoteEmailLink(savedQuote)} className={`inline-block ${primaryButton}`}>Open email draft</a>
+                <p className="mt-2 text-sm text-[var(--text-muted)]">Review and send the draft in your email app. This app cannot confirm delivery.</p>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className={cardClass}>
           <div className="mb-5">
@@ -330,6 +371,8 @@ export default function SalesDashboard() {
                 setQuoteItems([]);
                 setDiscount(0);
                 setCustomerName("");
+                setCustomerEmail("");
+                setEmailError("");
               }}
               className="rounded-lg border border-[var(--border-hover)] px-4 py-2 text-sm font-semibold hover:bg-[var(--surface-raised)]"
             >
@@ -352,6 +395,26 @@ export default function SalesDashboard() {
               placeholder="Enter customer name"
               className={inputClass}
             />
+          </div>
+
+          <div className="mb-5 max-w-md">
+            <label htmlFor="customer-email" className="mb-2 block text-sm font-semibold">
+              Customer Email <span className="font-normal text-[var(--text-muted)]">(optional)</span>
+            </label>
+            <input
+              ref={emailInput}
+              id="customer-email"
+              type="email"
+              autoComplete="email"
+              maxLength={200}
+              value={customerEmail}
+              onChange={(event) => { setCustomerEmail(event.target.value); setEmailError(""); }}
+              placeholder="customer@example.com"
+              aria-invalid={!!emailError}
+              aria-describedby={emailError ? "customer-email-error" : undefined}
+              className={inputClass}
+            />
+            {emailError && <p id="customer-email-error" role="alert" className="mt-2 text-sm text-red-500">{emailError}</p>}
           </div>
 
           {quoteItems.length === 0 ? (

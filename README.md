@@ -30,8 +30,7 @@ Firestore rules to the `cedarshoplms` Firebase project:
 firebase deploy --only firestore:rules --project cedarshoplms
 ```
 
-Administrators have full read/write access to Firestore. Other
-accounts are restricted by the collection-specific rules: customer records
+Access is restricted by the collection-specific rules: customer records
 are owner-scoped, inventory costs are administrator-only, and drivers can
 update only delivery status. Loss-report photos are resized and compressed in
 the browser before being saved directly in their Firestore report document.
@@ -52,7 +51,52 @@ Existing workspaces use these collections:
 - `orders`, `deliveries`, and `salesQuotes`: customer-owned orders/deliveries
   and staff-authored quotes.
 - `yardWorkOrders`, `yardLossReports`, and `yardActivity`: yard operations.
+- `weightCalculations`: saved manual measurements and informational weight estimates.
 - `system/demoFixturesV1`: one-time demo seed marker.
+
+## Lumber weight calculations
+
+An administrator can set a target moisture percentage for each product on the
+Admin dashboard. Floor staff can then open **Yard operations → Weight calculator**,
+select that product, and enter a measured weight and current moisture percentage.
+Products without a configured target cannot be calculated until an administrator
+sets one. Moisture percentages use the dry-weight basis and can exceed 100%.
+
+The calculator estimates dry weight, water weight, and weight at the product's
+target moisture. All weights use the selected unit (`kg` or `lb`); display values
+are rounded, while saved values retain calculation precision. Use the actual
+measured weight for physical handling and transportation.
+
+**Save calculation** stores the inputs, results, unit, product ID, formula
+version, staff ID, and server timestamp in Firestore. The target is stored with
+each record, so changing a product's target does not change previous records.
+These client-generated estimates are informational; authoritative pricing or
+inventory decisions require trusted backend validation. Hardware integration,
+and report generation are not implemented yet. **Weight history** in the yard
+workspace shows the latest 50 saved calculations, including the target used.
+
+To run the calculation tests:
+
+```bash
+node --test utils/weightCalculation.test.mjs
+```
+
+To run Firestore rules tests against an isolated emulator, install a supported
+Java runtime and make `java` available on your PATH, then run:
+
+```bash
+npm run test:rules
+```
+
+The emulator tests use a demo project and do not modify the live database.
+
+## Quote email drafts
+
+Sales staff and administrators can save a quote with an optional customer email.
+After saving a quote with an email, **Open email draft** opens a prepared message
+in the device's configured email app. Staff must review and send the message
+themselves. The sender depends on the email app, and Cedar Shop cannot confirm
+whether the message was sent or delivered.
 
 An administrator can explicitly load clearly marked demonstration inventory,
 yard records, and route records from the Admin page. The seeder only runs when
