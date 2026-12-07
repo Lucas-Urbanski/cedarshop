@@ -98,6 +98,28 @@ export interface DriverDeliveryItem {
   unit: string;
 }
 
+/**
+ * The driver's last shared position, written to a delivery while it is
+ * In Progress and removed when it is delivered.
+ */
+export interface DriverLocation {
+  lat: number;
+  lng: number;
+  /** Accuracy radius in metres, as reported by the device. */
+  accuracy: number;
+  /** ISO timestamp of the reading. */
+  at: string;
+}
+
+export type LocationSharingStatus =
+  | "idle"
+  | "paused"
+  | "locating"
+  | "sharing"
+  | "denied"
+  | "unavailable"
+  | "error";
+
 export interface DriverDelivery {
   id: string;
   orderId: string;
@@ -109,14 +131,53 @@ export interface DriverDelivery {
   status: DriverStopStatus;
   items: DriverDeliveryItem[];
   instructions?: string;
+  /** Firestore ID of the customer order this stop fulfils, when linked. */
+  orderDocId?: string;
+  startedAt?: string;
+  deliveredAt?: string;
+  /** Compressed JPEG data URL captured by the driver at hand-off. */
+  proofPhoto?: string;
+  proofReceivedBy?: string;
+  proofNote?: string;
+  driverLocation?: DriverLocation;
+  /** Inventory SKU taken out of stock when this stop is delivered. */
+  stockId?: string;
+  /** Pieces to take out of stock on delivery. */
+  stockQuantity?: number;
+  /**
+   * Pieces actually taken out of stock, written once when the stop is
+   * delivered. Lower than stockQuantity if stock ran out.
+   */
+  stockDeducted?: number;
 }
 
 export type DriverStatusFilter = "All stops" | DriverStopStatus;
 
+export interface DeliveryProofInput {
+  photo: string;
+  receivedBy: string;
+  note: string;
+}
+
 export interface DeliveryStopCardProps {
   delivery: DriverDelivery;
-  onAdvanceStatus: (deliveryId: string) => void;
+  onStartDelivery: (delivery: DriverDelivery) => void;
+  onCompleteDelivery: (delivery: DriverDelivery) => void;
+  onViewProof: (delivery: DriverDelivery) => void;
   disabled?: boolean;
+}
+
+export interface DeliveryProofDialogProps {
+  delivery: DriverDelivery;
+  saving: boolean;
+  error: string;
+  onCancel: () => void;
+  onSubmit: (proof: DeliveryProofInput) => void;
+}
+
+export interface DeliveryProofViewerProps {
+  delivery: DriverDelivery;
+  onClose: () => void;
 }
 
 export interface CustomerProfile {
@@ -233,6 +294,13 @@ export interface Delivery {
   status: DeliveryStatus;
   driver: string;
   trackingNote: string;
+  scheduledTime: string;
+  startedAt?: string;
+  deliveredAt?: string;
+  proofPhoto?: string;
+  proofReceivedBy?: string;
+  proofNote?: string;
+  driverLocation?: DriverLocation;
 }
 
 export interface SignInFormValues {

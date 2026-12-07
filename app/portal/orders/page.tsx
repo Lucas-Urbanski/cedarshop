@@ -414,6 +414,17 @@ export default function OrdersPage() {
                   </>
                 )}
 
+                {selectedOrder.deliveryId && (
+                  <Link
+                    href="/portal/deliveries"
+                    className="rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800"
+                  >
+                    {selectedOrder.status === "Delivered"
+                      ? "View Proof of Delivery"
+                      : "Track Delivery"}
+                  </Link>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}

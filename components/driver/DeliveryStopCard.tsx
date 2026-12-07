@@ -1,9 +1,12 @@
-import { Check, Clock3, MapPin, Package, Phone } from "lucide-react";
+import { Camera, Check, Clock3, Image as ImageIcon, MapPin, Package, Phone, Truck } from "lucide-react";
 import type { DeliveryStopCardProps } from "@/types/types";
+import { formatDeliveryTime } from "@/utils/deliveryProof";
 
 export default function DeliveryStopCard({
   delivery,
-  onAdvanceStatus,
+  onStartDelivery,
+  onCompleteDelivery,
+  onViewProof,
   disabled = false,
 }: DeliveryStopCardProps) {
   const itemCount = delivery.items.reduce((total, item) => total + item.quantity, 0);
@@ -77,20 +80,57 @@ export default function DeliveryStopCard({
         >
           <Phone size={16} aria-hidden="true" /> Call customer
         </a>
-        <button
-          type="button"
-          className="driver-complete-button"
-          onClick={() => onAdvanceStatus(delivery.id)}
-          disabled={delivery.status === "Delivered" || disabled}
-        >
-          <Check size={17} aria-hidden="true" />
-          {delivery.status === "Delivered"
-            ? "Delivered"
-            : delivery.status === "Ready"
-              ? "Start delivery"
-              : "Mark delivered"}
-        </button>
+        {delivery.status === "Ready" && (
+          <button
+            type="button"
+            className="driver-complete-button"
+            onClick={() => onStartDelivery(delivery)}
+            disabled={disabled}
+          >
+            <Truck size={17} aria-hidden="true" />
+            {disabled ? "Updating…" : "Start delivery"}
+          </button>
+        )}
+        {delivery.status === "In Progress" && (
+          <button
+            type="button"
+            className="driver-complete-button"
+            onClick={() => onCompleteDelivery(delivery)}
+            disabled={disabled}
+          >
+            <Camera size={17} aria-hidden="true" />
+            Mark delivered
+          </button>
+        )}
+        {delivery.status === "Delivered" && (
+          <button
+            type="button"
+            className="driver-secondary-button"
+            onClick={() => onViewProof(delivery)}
+          >
+            {delivery.proofPhoto ? (
+              <ImageIcon size={16} aria-hidden="true" />
+            ) : (
+              <Check size={16} aria-hidden="true" />
+            )}
+            View proof
+          </button>
+        )}
       </div>
+
+      {(delivery.startedAt || delivery.deliveredAt) && (
+        <p className="driver-stop-timeline">
+          {delivery.startedAt && (
+            <span>Started {formatDeliveryTime(delivery.startedAt)}</span>
+          )}
+          {delivery.deliveredAt && (
+            <span>
+              Delivered {formatDeliveryTime(delivery.deliveredAt)}
+              {delivery.proofReceivedBy && ` · ${delivery.proofReceivedBy}`}
+            </span>
+          )}
+        </p>
+      )}
     </article>
   );
 }
